@@ -1,0 +1,88 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "paralinum",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+
+  // The Worker's workers.dev address stays on: it is the API's spare address for the site's pages when a network
+  // blocks paralinum.com on the way (src/worker.js, public/js/config.js spareApi)
+  "workers_dev": true,
+
+  // Before every deploy (and `wrangler dev`): write the site's version to public/js/build.js
+  "build": { "command": "node scripts/build.mjs" },
+
+  // The site in public/ is served as free, unlimited static assets; the Worker runs only for /api/*
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*", "/s/*", "/look/*", "/.well-known/ai-catalog.json", "/.well-known/mcp-registry-auth"]
+  },
+
+  // The database is created automatically on the first deploy (wrangler ≥ 4.45), the schema on the first request
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ordkort" }
+  ],
+
+  // Workers AI on the site's own account: the synthetic voice (MeloTTS) for cards with no recording, in English,
+  // Spanish, French, Chinese, Japanese and Korean (src/sources/voice.js). Included in the free plan (a daily allowance,
+  // no payment method); it always runs on Cloudflare, also under `wrangler dev`
+  "ai": { "binding": "AI", "remote": true },
+
+  // Once a day: delete expired limit counters, link codes and abandoned sync copies.
+  // Every 15 minutes: fill one more group of the shared word bank while the site is quiet (src/ai/warm.js)
+  "triggers": { "crons": ["17 3 * * *", "*/15 * * * *"] },
+
+  // Request logs are off: the site keeps nothing unnecessary about its visitors
+  "observability": { "enabled": false },
+
+  // AI limits (can be changed in the Cloudflare dashboard without touching the code).
+  // The GROQ_API_KEY secret is set separately: npx wrangler secret put GROQ_API_KEY
+  // Optional, each adds its own free daily limit with the same models (src/ai/groq.js):
+  //   npx wrangler secret put CEREBRAS_API_KEY   (cloud.cerebras.ai: a trial, $5 of credit for 30 days once a payment
+  //                                               method is added; then it stops and the site goes on without it)
+  //   npx wrangler secret put GEMINI_API_KEY     (aistudio.google.com/apikey: free, no billing)
+  // Optional, paid per token, asked only when every free model is at its limit: npx wrangler secret put DEEPINFRA_API_KEY
+  // Optional: npx wrangler secret put PIXABAY_KEY adds Pixabay to the picture search (src/sources/images.js)
+  // Optional: npx wrangler secret put ADMIN_TOKEN lets the site's owner take down decks (src/decks/library.js)
+  "vars": {
+    "AI_PER_HOUR": "40",
+    "AI_PER_DAY": "120",
+    "AI_DAILY_BUDGET": "2500",
+    // A class behind one school address may go this many times past one person's limits while less than half of
+    // today's budget is spent (src/core/limits.js)
+    "AI_SHARED_TIMES": "5",
+    // Tokens a day the paid fallback (DEEPINFRA_API_KEY) may spend; about $0.10–0.40 a million. 0 turns it off
+    "PAID_DAILY_TOKENS": "1000000",
+    // AI_MODELS may set the order of the models, e.g. "cerebras:gpt-oss-120b,groq:openai/gpt-oss-120b" (src/ai/groq.js)
+    // How many lists of words the cron may generate a day for the bank of ready decks (src/ai/warm.js).
+    // Groq's free plan gives each model 200,000 tokens a day, about 100–150 answers for the whole site: keep this small
+    // unless the other providers' keys are set too
+    "WARM_PER_DAY": "24",
+    // Room in the database a day (src/core/limits.js takeStore): sync copies and their files, links, library decks,
+    // voices. Per person, and for the whole site. D1 holds 500 MB on the free plan, 10 GB on the paid one:
+    // on the free plan lower STORE_SITE_DAY_MB, or the database can still fill in a few days of an attack
+    "STORE_PER_DAY_MB": "100",
+    "STORE_SITE_DAY_MB": "1000",
+    // Requests to the moderating models when decks are published to the library (src/decks/library.js)
+    "GUARD_PER_DAY": "60",
+    "GUARD_SITE_DAY": "400",
+    // characters a day the synthetic voice (Workers AI, MeloTTS) may speak for the whole site (src/sources/voice.js):
+    // a word is about a second of speech, and 100,000 characters stay well inside Workers AI's free daily allowance
+    "TTS_DAILY_CHARS": "100000"
+  },
+
+  // Branch previews (npx wrangler preview) inherit nothing from the settings above.
+  // Their own empty database, so test branches never touch real users' data; cron stays production-only.
+  // The secret is set separately: npx wrangler preview secret put GROQ_API_KEY
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_name": "ordkort-preview", "database_id": "38df7284-c34c-4985-8605-df7b51c622c1" }
+    ],
+    "vars": {
+      "AI_PER_HOUR": "40",
+      "AI_PER_DAY": "120",
+      "AI_DAILY_BUDGET": "2500"
+    },
+    "observability": { "enabled": false }
+  }
+}

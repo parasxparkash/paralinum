@@ -1,0 +1,21 @@
+# Content-Signal (https://contentsignals.org): search engines and AI answers that link to the page are welcome;
+# the texts of this site may not be used to train AI models.
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+Disallow: /api/
+
+# The crawlers that only gather texts to train AI models are asked to stay away, as the signal above says.
+# Search engines and the AI assistants that answer with a link (OAI-SearchBot, PerplexityBot…) are not.
+# A crawler reads only the group that names it, so the signal is repeated there.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: meta-externalagent
+User-agent: cohere-training-data-crawler
+Content-Signal: search=no, ai-input=no, ai-train=no
+Disallow: /
+
+Sitemap: https://paralinum.com/sitemap.xml

@@ -1,0 +1,23 @@
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.DS_Store
+Thumbs.db
+.claude/
+# written at every deploy by scripts/build.mjs
+public/js/build.js
+
+# written by scripts/build.mjs: the app's scripts in one file
+public/js/bundle.js
+public/js/bundle.js.map
+# copied from node_modules by scripts/build.mjs: SQLite and zstd for Anki packages
+public/vendor/
+
+# security audit register: a map of weaknesses, never committed in a public repository
+.security-audit/
+
+# the lexicon, made before a deploy by scripts/lexicon.mjs from Wiktionary data (kaikki.org), and its downloads
+public/lex/
+.lexicon/

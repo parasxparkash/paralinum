@@ -1,0 +1,33 @@
+{
+  "name": "paralinum",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Flashcards, dictionary and grammar for any language",
+  "license": "AGPL-3.0-only",
+  "repository": "github:silicq/ordkort",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "pretest": "node scripts/build.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "seo": "node scripts/seo-pages.mjs",
+    "decks": "node scripts/anki-decks.mjs",
+    "landing": "node scripts/seo-pages.mjs",
+    "seo:ordbok": "node scripts/fetch-ordbok.mjs",
+    "deploy": "wrangler deploy",
+    "warm": "node scripts/warm.mjs",
+    "indexnow": "node scripts/indexnow.mjs",
+    "lexicon": "node scripts/lexicon.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "fake-indexeddb": "6.2.6",
+    "fzstd": "0.1.1",
+    "jsqr": "^1.4.0",
+    "sql.js": "1.15.0",
+    "wrangler": "^4.152.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
