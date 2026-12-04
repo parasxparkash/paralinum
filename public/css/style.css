@@ -1258,6 +1258,9 @@ dialog.modal::backdrop { background: rgba(20, 16, 10, 0.45); backdrop-filter: bl
 /* ---------- first run ---------- */
 .onboarding-mode { background: var(--paper); }
 .onb { max-width: 1000px; margin: 0 auto; padding: 22px 20px 60px; }
+.acct-form { display: flex; flex-direction: column; align-items: stretch; gap: 12px; max-width: 420px; margin: 8vh auto; }
+.acct-form .input { width: 100%; }
+.acct-form .error-text { margin: 0; }
 .onb-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 44px; }
 .dots-steps { display: flex; gap: 6px; }
 .dots-steps i { width: 30px; height: 6px; border-radius: 999px; background: var(--line-2); transition: background 0.3s; }
@@ -2004,6 +2007,9 @@ textarea.input.code { font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, mon
 }
 .xw-item:hover { border-color: var(--ink-3); }
 .xw-item.known { background: color-mix(in srgb, var(--card) 82%, var(--blue-soft)); }
+.xw-top { display: flex; align-items: flex-start; gap: 8px; }
+.xw-top .xw-word { flex: 1; min-width: 0; }
+.xw-tick { display: flex; flex: none; color: var(--green); margin-top: 3px; }
 .xw-word { font: 640 22px/1.15 var(--font-serif); letter-spacing: -0.02em; }
 .xw-mean {
   color: var(--ink-2); font-size: 14px; line-height: 1.35;
@@ -2036,8 +2042,8 @@ textarea.input.code { font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, mon
   .xw-known-row { grid-template-columns: 1fr; gap: 6px; }
   .xw-known-lang { padding-top: 0; }
 }
-.xw-langs { border: 0; margin: 0 0 12px; padding: 0; }
-.xw-langs legend { font: 650 15px/1.3 var(--font-ui); margin-bottom: 8px; }
+.set-mean { padding: 4px 0 8px; border-top: 1px dashed var(--line); }
+.set-mean .set-label { margin: 12px 0 8px; }
 .xw-lang-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
 .xw-lang-list label {
   display: flex; align-items: center; gap: 8px; cursor: pointer;
@@ -2057,4 +2063,8 @@ textarea.input.code { font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, mon
 .xw-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .xw-quiz { max-width: 720px; }
 .xw-prompt { margin: 0; font: 560 28px/1.35 var(--font-serif); letter-spacing: -0.02em; }
+.xw-opts { display: grid; gap: 10px; margin-top: 18px; }
+.xw-opts .opt { width: 100%; }
+.xw-learned { margin: 0 0 10px; }
 .xw-done { padding: 28px 0; }
+.xw-done .btn { margin-top: 8px; }

@@ -238,8 +238,27 @@
               sel.addEventListener('change', () => set({ trLang: sel.value }));
               return sel;
             })()),
-            row(t('set.also'), t('set.also_hint'), toggle(s.alsoLangs, (v) => set({ alsoLangs: v }))))),
-          at(4, A.devices.card()),
+            row(t('set.also'), t('set.also_hint'), toggle(s.alsoLangs, (v) => set({ alsoLangs: v }))),
+            (() => {
+              const on = new Set(A.store.meanLangs());
+              return h('div', { class: 'set-mean' },
+                h('div', { class: 'set-label' }, h('b', null, t('set.mean_langs')), h('small', null, t('set.mean_langs_hint'))),
+                h('ul', { class: 'xw-lang-list' }, A.store.meanLangChoices().map((code) => {
+                  const L = A.langs.get(code);
+                  return h('li', null, h('label', null,
+                    h('input', {
+                      type: 'checkbox', checked: on.has(code),
+                      onchange: (e) => {
+                        const next = new Set(A.store.meanLangs());
+                        if (e.target.checked) next.add(code); else next.delete(code);
+                        set({ meanLangs: A.store.meanLangChoices().filter((c) => next.has(c)) });
+                      },
+                    }),
+                    h('span', { lang: code }, L.name),
+                    L.name !== L.en ? h('small', null, L.en) : null));
+                })));
+            })())),
+          at(4, A.account.card()),
           at(6, card(t('set.ai'),
             h('p', { class: 'muted small' }, t('set.ai_hint')),
             row(t('set.quota'), t('set.quota_hint'), quotaEl),
@@ -289,10 +308,12 @@
                 class: 'btn btn-ghost btn-sm danger', type: 'button',
                 onclick: async () => {
                   if (!(await A.confirm(t('set.reset_q'), { ok: t('set.reset'), danger: true }))) return;
-                  try { await A.sync.forget(); }
-                  catch (e) { A.toast(A.sync.errorText(e), 'error'); return; }
-                  A.store.resetAll();
-                  A.sync.ensure();
+                  try {
+                    A.account.pause(true);
+                    await A.account.clear();
+                    A.store.resetAll();
+                  } catch { A.toast(t('acct.offline'), 'error'); return; }
+                  finally { A.account.pause(false); }
                   A.go('#/');
                 },
               }, icon('trash', 16), t('set.reset')))))),

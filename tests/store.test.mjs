@@ -320,6 +320,24 @@ test('merge: new words per language take the maximum too, and survive a device w
   assert.ok(r.ahead, 'the other device still has to get them');
 });
 
+test('merge: practice words are the union, so either device keeps them', () => {
+  const A = device(), B = device();
+  A.touchWords({ known: ['en:aloof'], learned: ['en:aloof'] });
+  B.touchWords({ learned: ['de:haus'] });
+  const r = B.merge(clone(A.snapshot()));
+  assert.equal([...B.wordKeys('learned')].sort().join('|'), 'de:haus|en:aloof');
+  assert.equal([...B.wordKeys('known')].join('|'), 'en:aloof');
+  assert.equal(r.changed, true);
+
+  const back = A.merge(clone(B.snapshot()));
+  assert.equal([...A.wordKeys('learned')].sort().join('|'), 'de:haus|en:aloof');
+  assert.equal(back.changed, true);
+
+  const again = A.merge(clone(B.snapshot()));
+  assert.equal(again.changed, false);
+  assert.equal(again.ahead, false);
+});
+
 test('merge rejects garbage', () => {
   const A = device();
   assert.throws(() => A.merge(null));

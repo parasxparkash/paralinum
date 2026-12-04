@@ -31,11 +31,12 @@
     autoSpeak: false, studyMode: 'flip', goal: 20,
     alsoLangs: false, // on the back of a flipped card, the same word in the other languages being learnt
     trLang: 'en', // show a card's translation in this language when it is one you are learning; English otherwise
+    meanLangs: null, // languages a word's meaning is also shown in, on the words page; null until chosen in Settings
     grading: 'two', // 'two': know / don't know; 'four': Again / Hard / Good / Easy after turning the card over
     retention: 0.9, // the chance of still remembering a word when it comes back; higher means more reviews
   });
   const DEVICE_ONLY = ['theme']; // not synced: a phone may use the dark theme while a laptop uses the light one
-  const blank = () => ({ v: 1, settings: null, pairs: {}, days: {}, recent: [], gone: {} });
+  const blank = () => ({ v: 1, settings: null, pairs: {}, days: {}, recent: [], gone: {}, words: { known: [], learned: [] } });
 
   let state = blank();
   let warned = false;
@@ -104,6 +105,7 @@
     state.days ||= {};
     state.recent ||= [];
     state.gone ||= {};
+    wordBag();
     if (state.settings) {
       const oldNative = state.settings.native;
       const hadUi = state.settings.ui != null && state.settings.ui !== '';
@@ -111,7 +113,17 @@
       delete state.settings.ui;
       delete state.settings.apiKey;
       delete state.settings.model;
-      if ((oldNative && oldNative !== 'en') || hadUi) {
+      let migratedLangs = false;
+      if (!Array.isArray(state.settings.meanLangs)) {
+        let saved = null;
+        try { saved = JSON.parse(read('ordkort.words.langs') || 'null'); } catch { saved = null; }
+        if (Array.isArray(saved)) {
+          state.settings.meanLangs = saved.filter((c) => typeof c === 'string' && c);
+          remove('ordkort.words.langs');
+          migratedLangs = true;
+        }
+      }
+      if ((oldNative && oldNative !== 'en') || hadUi || migratedLangs) {
         if (oldNative && oldNative !== 'en') pinPairsToEnglish();
         save();
       }
@@ -199,12 +211,36 @@
     state.gone[key] = { at: t, del };
     delete state.pairs[key];
     if (state.settings.trLang === target) state.settings.trLang = 'en';
+    if (Array.isArray(state.settings.meanLangs)) state.settings.meanLangs = state.settings.meanLangs.filter((c) => c !== target);
     if (state.settings.target === target) {
       const left = Object.keys(state.pairs).map((k) => k.slice(0, k.lastIndexOf(':'))).filter(Boolean);
       if (left.length) state.settings.target = left[0];
     }
     state.settings.u = t;
     save();
+  }
+
+  /* Languages offered for a word's meaning on the words page: the ones suggested for learning, plus any you already study. */
+  function meanLangChoices() {
+    if (!state.settings || !A.langs) return [];
+    const codes = [...A.langs.learn];
+    for (const p of pairs()) {
+      if (p.target && p.target !== 'en' && A.langs.has(p.target) && !codes.includes(p.target)) codes.push(p.target);
+    }
+    return codes;
+  }
+  /* The ones actually shown. Until Settings stores a choice, that is the languages you are learning. */
+  function meanLangs() {
+    const offered = meanLangChoices();
+    const saved = state.settings?.meanLangs;
+    if (Array.isArray(saved)) return offered.filter((c) => saved.includes(c));
+    const learning = [];
+    for (const p of pairs()) {
+      if (p.target && offered.includes(p.target) && !learning.includes(p.target)) learning.push(p.target);
+    }
+    const target = state.settings?.target;
+    if (!learning.length && offered.includes(target)) learning.push(target);
+    return learning.length ? learning : offered.slice(0, 1);
   }
 
   /* The translation to show: English, or the same meaning already saved in another language you are learning. */
@@ -671,6 +707,44 @@
   function cacheClear() { cache = {}; remove(A.config.cacheKey); }
   function cacheDel(k) { const c = cacheObj(); if (c[k]) { delete c[k]; cacheWrite(); } }
 
+  /* Words marked known, and words answered correctly in practice. Both travel with the encrypted copy,
+     so a linked device shows the same total. A word learned on either device stays learned. */
+  function wordBag() {
+    if (!state.words || typeof state.words !== 'object' || Array.isArray(state.words)) state.words = { known: [], learned: [] };
+    if (!Array.isArray(state.words.known)) state.words.known = [];
+    if (!Array.isArray(state.words.learned)) state.words.learned = [];
+    return state.words;
+  }
+  function wordKeys(which) {
+    return wordBag()[which === 'learned' ? 'learned' : 'known'];
+  }
+  function touchWords({ known, learned, forget } = {}) {
+    let changed = false;
+    const add = (which, keys) => {
+      const list = wordBag()[which];
+      const have = new Set(list);
+      for (const k of keys || []) {
+        if (typeof k !== 'string' || !k || have.has(k)) continue;
+        list.push(k);
+        have.add(k);
+        changed = true;
+      }
+    };
+    add('known', known);
+    add('learned', learned);
+    if (forget?.length) {
+      const list = wordBag().known;
+      for (const k of forget) {
+        const i = list.indexOf(k);
+        if (i < 0) continue;
+        list.splice(i, 1);
+        changed = true;
+      }
+    }
+    if (changed) save();
+    return changed;
+  }
+
   /* ---------- sync: snapshot and merge ---------- */
   const DEL_TTL = 180 * 864e5;
   const stamp = (e) => e?.u || e?.created || 0;
@@ -682,7 +756,11 @@
     }
     const settings = state.settings ? { ...state.settings } : null;
     if (settings) DEVICE_ONLY.forEach((k) => delete settings[k]);
-    return { v: 1, settings, pairs: state.pairs, days: state.days, recent: state.recent, gone: state.gone || {} };
+    const words = wordBag();
+    return {
+      v: 1, settings, pairs: state.pairs, days: state.days, recent: state.recent, gone: state.gone || {},
+      words: { known: [...words.known], learned: [...words.learned] },
+    };
   }
 
   /* Merge another device's snapshot into local data: the newer version of each deck/card wins.
@@ -777,6 +855,22 @@
     state.recent = state.recent.slice(0, 40);
     if ((remote.recent || []).length < state.recent.length) ahead = true;
 
+    const mine = wordBag();
+    const rw = remote.words && typeof remote.words === 'object' ? remote.words : {};
+    for (const which of ['known', 'learned']) {
+      const list = mine[which];
+      const theirs = Array.isArray(rw[which]) ? rw[which].filter((k) => typeof k === 'string' && k) : [];
+      const have = new Set(list);
+      for (const k of theirs) {
+        if (have.has(k)) continue;
+        list.push(k);
+        have.add(k);
+        changed = true;
+      }
+      const there = new Set(theirs);
+      if (list.some((k) => !there.has(k))) ahead = true;
+    }
+
     silent++;
     try { save(); } finally { silent--; }
     return { changed, ahead };
@@ -786,9 +880,33 @@
   function exportData() {
     return JSON.stringify({ app: 'paralinum', exported: new Date().toISOString(), ...state }, null, 1);
   }
+  /* Replace this device's working copy with the account's copy from the server. */
+  function install(remote) {
+    if (!remote || typeof remote !== 'object') return;
+    state = {
+      v: 1,
+      settings: remote.settings ? { ...defaultSettings(), ...remote.settings, native: 'en' } : null,
+      pairs: remote.pairs && typeof remote.pairs === 'object' ? remote.pairs : {},
+      days: remote.days || {},
+      recent: Array.isArray(remote.recent) ? remote.recent : [],
+      gone: remote.gone || {},
+      words: remote.words,
+    };
+    if (state.settings) {
+      delete state.settings.ui;
+      delete state.settings.apiKey;
+      delete state.settings.model;
+    }
+    wordBag();
+    save();
+  }
   function importData(obj) {
     if (!obj || typeof obj !== 'object' || !obj.pairs || !obj.settings) throw new Error('bad file');
-    state = { v: 1, settings: { ...defaultSettings(), ...obj.settings, u: now() }, pairs: obj.pairs, days: obj.days || {}, recent: obj.recent || [], gone: obj.gone || {} };
+    state = {
+      v: 1, settings: { ...defaultSettings(), ...obj.settings, u: now() }, pairs: obj.pairs,
+      days: obj.days || {}, recent: obj.recent || [], gone: obj.gone || {}, words: obj.words,
+    };
+    wordBag();
     delete state.settings.apiKey;
     delete state.settings.model;
     save();
@@ -807,7 +925,7 @@
   }
 
   A.store = {
-    open, load, save, init, set, pairs, removePair, gloss, onChange, snapshot, merge,
+    open, load, save, init, set, pairs, removePair, gloss, meanLangChoices, meanLangs, onChange, snapshot, merge,
     get allPairs() { return state.pairs; }, // every language pair's decks and cards, to read
     get where() { return idb ? 'indexeddb' : 'localstorage'; },
     flushed: async () => { while (writing) await new Promise((r) => setTimeout(r, 5)); },
@@ -823,6 +941,7 @@
     addRecent, recent,
     cacheGet, cacheSet, cacheHas, cacheClear, cacheDel,
     kvGet: read, kvSet: write, kvDel: remove,
-    exportData, importData, resetAll, usage,
+    exportData, importData, install, resetAll, usage,
+    wordKeys, touchWords,
   };
 })();

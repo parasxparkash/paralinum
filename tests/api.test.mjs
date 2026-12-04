@@ -393,6 +393,42 @@ test('limits endpoint reports the daily allowance', async () => {
   assert.ok(q.limit > 0);
 });
 
+test('an account stores its data in the cloud and a second sign-in reads it', async () => {
+  const email = `learner-${Date.now()}@example.com`;
+  const password = 'correct horse';
+  let r = await call('auth/register', { method: 'POST', body: { email, password: 'short' } });
+  assert.equal(r.status, 400);
+  r = await call('auth/register', { method: 'POST', body: { email, password } });
+  assert.equal(r.status, 200);
+  const created = await r.json();
+  assert.match(created.id, /^[0-9A-HJKMNP-TV-Z]{10}$/);
+  assert.equal(created.email, email);
+  const auth = { Authorization: 'Bearer ' + created.token };
+
+  r = await call('account', { headers: auth });
+  assert.deepEqual(await r.json(), { v: 0, d: null });
+  const snap = { v: 1, settings: { target: 'de' }, pairs: {}, days: {}, recent: [], gone: {}, words: { known: [], learned: ['en:aloof'] } };
+  r = await call('account', { method: 'PUT', body: { v: 0, d: snap }, headers: auth });
+  assert.deepEqual(await r.json(), { v: 1 });
+  r = await call('account', { method: 'PUT', body: { v: 0, d: snap }, headers: auth });
+  assert.equal(r.status, 409);
+
+  r = await call('auth/login', { method: 'POST', body: { email, password: 'wrong-password' } });
+  assert.equal(r.status, 401);
+  r = await call('auth/login', { method: 'POST', body: { email, password } });
+  const again = await r.json();
+  assert.equal(again.id, created.id);
+  r = await call('account', { headers: { Authorization: 'Bearer ' + again.token } });
+  const saved = await r.json();
+  assert.equal(saved.v, 1);
+  assert.deepEqual(saved.d.words.learned, ['en:aloof']);
+
+  r = await call('auth/logout', { method: 'POST', body: {}, headers: { Authorization: 'Bearer ' + again.token } });
+  assert.equal(r.status, 200);
+  r = await call('account', { headers: { Authorization: 'Bearer ' + again.token } });
+  assert.equal(r.status, 401);
+});
+
 // Keep this test last: in Wrangler's local runtime, a request whose body the Worker leaves unread (as it must
 // here) breaks the next request on the same connection ("Network connection lost"). Cloudflare itself does not.
 test('a body without Content-Length is cut off at the limit, not read whole', async () => {

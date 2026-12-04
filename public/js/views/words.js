@@ -1,33 +1,50 @@
-/* English exam words: IELTS entries from Word Atlas, plus GRE and IELTS words from the Collins list. */
+/* English and German word lists. Known words are a tick on the card, not a separate list. */
 (() => {
   const A = window.App;
   const { h, icon, t } = A;
   const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   const KNOWN = 'ordkort.words.known';
-  const LANGS_KEY = 'ordkort.words.langs';
-
+  const LEARNED = 'ordkort.words.learned';
   let seq = 0;
   let trSeq = 0;
   let trCtrl = null;
-  let chosen = null;
   let q = '';
   let limit = 60;
   let pack = null;
-  let known = null;
+  let adopted = false;
   let dataP = null;
   let repaint = () => {};
 
-  function knownSet() {
-    if (known) return known;
-    try { known = new Set(JSON.parse(localStorage.getItem(KNOWN) || '[]')); }
-    catch { known = new Set(); }
-    return known;
+  function readList(key) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(v) ? v.filter((k) => typeof k === 'string' && k) : [];
+    } catch { return []; }
   }
-  function writeKnown() {
-    try { localStorage.setItem(KNOWN, JSON.stringify([...knownSet()])); } catch { /* storage full or blocked */ }
+  function adoptLocal() {
+    if (adopted) return;
+    adopted = true;
+    const known = readList(KNOWN);
+    const learned = readList(LEARNED);
+    if (known.length || learned.length) {
+      A.store.touchWords({ known, learned });
+      try { localStorage.removeItem(KNOWN); localStorage.removeItem(LEARNED); } catch { /* storage blocked */ }
+    }
   }
-  let deP = null;
-  let deIndex = null;
+  const knownKeys = () => A.store.wordKeys('known');
+  const learnedCount = () => A.store.wordKeys('learned').length;
+  /* Word lists besides the English exam list. Shown when that language is chosen in Settings. */
+  const PACKS = {
+    de: { file: '/data/de-words.json', credit: 'words.credit_de' },
+    sa: { file: '/data/sa-words.json', credit: 'words.credit_sa' },
+    te: { file: '/data/te-words.json', credit: 'words.credit_te' },
+    ta: { file: '/data/ta-words.json', credit: 'words.credit_ta' },
+    ru: { file: '/data/ru-words.json', credit: 'words.credit_ru' },
+    ko: { file: '/data/ko-words.json', credit: 'words.credit_ko' },
+    ja: { file: '/data/ja-words.json', credit: 'words.credit_ja' },
+    zh: { file: '/data/zh-words.json', credit: 'words.credit_zh' },
+  };
+  const packCache = new Map();
 
   function loadWords() {
     if (!dataP) {
@@ -38,19 +55,31 @@
     }
     return dataP;
   }
-  function loadDe() {
-    if (!deP) {
-      deP = fetch('/data/de-words.json').then((r) => {
-        if (!r.ok) throw new Error('de');
+  function loadPack(code) {
+    let slot = packCache.get(code);
+    if (!slot) {
+      slot = { index: null, p: null };
+      slot.p = fetch(PACKS[code].file).then((r) => {
+        if (!r.ok) throw new Error(code);
         return r.json();
-      }).then((data) => { deIndex = indexDe(data.words || []); return data; }).catch((e) => { deP = null; throw e; });
+      }).then((data) => { slot.index = indexGloss(data.words || []); return data; }).catch((e) => { packCache.delete(code); throw e; });
+      packCache.set(code, slot);
     }
-    return deP;
+    return slot.p;
+  }
+  function wordLangs(current) {
+    const on = new Set(A.store.meanLangs());
+    if (current && current !== 'en') on.add(current);
+    const codes = ['en'];
+    for (const code of A.langs.learn) {
+      if (on.has(code) && PACKS[code]) codes.push(code);
+    }
+    return codes;
   }
   function normEn(s) {
     return String(s || '').toLowerCase().replace(/[.,!?;:"']/g, '').replace(/^(a|an|the|to)\s+/, '').trim();
   }
-  function indexDe(list) {
+  function indexGloss(list) {
     const m = new Map();
     for (const w of list) {
       for (const bit of String(w.alt || w.en || '').split(/[,;]/)) {
@@ -65,106 +94,16 @@
   }
   function hrefFor(lang, exam, lv, path) {
     const p = new URLSearchParams();
-    if (lang === 'de') p.set('lang', 'de');
-    if (lang !== 'de' && exam !== 'all') p.set('exam', exam);
+    if (lang !== 'en') p.set('lang', lang);
+    if (lang === 'en' && exam !== 'all') p.set('exam', exam);
     if (lv !== 'all') p.set('lv', lv);
     const qs = p.toString();
     return '#/words' + (path ? '/' + path : '') + (qs ? '?' + qs : '');
   }
   function knownKey(lang, word) { return lang + ':' + word.toLowerCase(); }
   function isKnown(lang, word) {
-    const set = knownSet();
+    const set = new Set(knownKeys());
     return set.has(knownKey(lang, word)) || (lang === 'en' && set.has(word.toLowerCase()));
-  }
-  function langChoices() {
-    const codes = [...A.langs.learn];
-    for (const p of A.store.pairs()) {
-      if (p.target && p.target !== 'en' && A.langs.has(p.target) && !codes.includes(p.target)) codes.push(p.target);
-    }
-    return codes;
-  }
-  function chosenLangs() {
-    const offered = langChoices();
-    if (!chosen) {
-      let saved = null;
-      try { saved = JSON.parse(localStorage.getItem(LANGS_KEY) || 'null'); } catch { /* ignore */ }
-      if (Array.isArray(saved)) chosen = offered.filter((c) => saved.includes(c));
-      else {
-        const learning = [];
-        for (const p of A.store.pairs()) {
-          if (p.target && offered.includes(p.target) && !learning.includes(p.target)) learning.push(p.target);
-        }
-        const target = A.store.settings.target;
-        if (!learning.length && offered.includes(target)) learning.push(target);
-        chosen = learning.length ? learning : offered.slice(0, 1);
-      }
-    }
-    return offered.filter((c) => chosen.includes(c));
-  }
-  function setChosen(code, on) {
-    const next = new Set(chosenLangs());
-    if (on) next.add(code); else next.delete(code);
-    chosen = langChoices().filter((c) => next.has(c));
-    try { localStorage.setItem(LANGS_KEY, JSON.stringify(chosen)); } catch { /* storage blocked */ }
-  }
-  function knownByLang() {
-    const groups = new Map();
-    for (const key of knownSet()) {
-      const cut = key.indexOf(':');
-      const code = cut > 0 ? key.slice(0, cut) : 'en';
-      const word = cut > 0 ? key.slice(cut + 1) : key;
-      if (!word) continue;
-      const list = groups.get(code) || [];
-      if (!list.includes(word)) list.push(word);
-      groups.set(code, list);
-    }
-    for (const list of groups.values()) list.sort((a, b) => a.localeCompare(b));
-    return [...groups.entries()].sort((a, b) => A.langs.name(a[0]).localeCompare(A.langs.name(b[0])));
-  }
-  function knownFile() {
-    return {
-      languages: knownByLang().map(([code, words]) => ({ code, name: A.langs.name(code), words })),
-    };
-  }
-  function downloadKnown() {
-    const blob = new Blob([JSON.stringify(knownFile(), null, 2) + '\n'], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: 'known.json' });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-  }
-  function knownList() {
-    const rows = knownByLang();
-    return h('section', { class: 'xw-known' },
-      h('div', { class: 'xw-known-head' },
-        h('h2', null, t('words.known_h')),
-        h('button', { class: 'btn btn-ghost', type: 'button', onclick: downloadKnown }, t('words.known_save'))),
-      rows.length
-        ? h('ul', { class: 'xw-known-list' }, rows.map(([code, words]) =>
-          h('li', { class: 'xw-known-row' },
-            h('span', { class: 'xw-known-lang', lang: code }, A.langs.name(code)),
-            h('span', { class: 'xw-known-words' }, words.map((word) =>
-              h('a', {
-                href: hrefFor(code === 'de' ? 'de' : 'en', 'all', 'all', encodeURIComponent(word)),
-                lang: code,
-              }, word))))))
-        : h('p', { class: 'xw-known-empty muted' }, t('words.known_empty')));
-  }
-  function langList() {
-    const on = new Set(chosenLangs());
-    return h('fieldset', { class: 'xw-langs' },
-      h('legend', null, t('words.langs')),
-      h('ul', { class: 'xw-lang-list' }, langChoices().map((code) => {
-        const L = A.langs.get(code);
-        return h('li', null, h('label', null,
-          h('input', {
-            type: 'checkbox', checked: on.has(code),
-            onchange: (e) => { setChosen(code, e.target.checked); repaint(); },
-          }),
-          h('span', { lang: code }, L.name),
-          L.name !== L.en ? h('small', null, L.en) : null));
-      })));
   }
   function englishOf(w, lang) {
     if (lang === 'en') return { w: w.w, def: w.def || w.zh || '', pos: w.pos || '' };
@@ -190,23 +129,17 @@
   }
   function localTr(w, lang) {
     if (lang === 'en') return w.en || w.def || '';
-    if (lang === 'de' && deIndex) {
+    const idx = packCache.get(lang)?.index;
+    if (idx) {
       const key = w.def ? normEn(w.w) : glossKey(w);
-      const hits = deIndex.get(key) || [];
+      const hits = idx.get(key) || [];
       if (hits.length) return hits.map((x) => (x.g ? x.g + ' ' : '') + x.w).join(' · ');
     }
     return cardTr(lang, glossKey(w) || w.w);
   }
-  function hideWord(text, word) {
-    if (!text || !word) return text || '';
-    const re = new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'ig');
-    return text.replace(re, '____');
-  }
   function badges(w) {
     return h('span', { class: 'xw-meta' },
       w.lv ? h('span', { class: 'pill', title: w.est ? t('words.est') : null }, w.est ? w.lv + '*' : w.lv) : null,
-      w.exams?.includes('i') ? h('span', { class: 'pill' }, 'IELTS') : null,
-      w.exams?.includes('g') ? h('span', { class: 'pill' }, 'GRE') : null,
       w.topic ? h('span', { class: 'pill' }, w.topic) : null);
   }
   function matches(w, exam, lv, needle) {
@@ -238,9 +171,14 @@
   }
   function saveWord(w, lang) {
     if (A.store.settings.target !== lang) { A.toast(t('words.need_lang', { lang: A.langs.name(lang) })); return; }
-    const kind = lang === 'de' ? 'dewords' : 'examwords';
+    const kind = lang === 'en' ? 'examwords' : lang + 'words';
     let d = A.store.decks().find((x) => x.kind === kind);
-    if (!d) d = A.store.addDeck({ kind, title: lang === 'de' ? 'German words' : 'Exam words', emoji: lang === 'de' ? '🇩🇪' : '🎓', group: 'custom' });
+    if (!d) d = A.store.addDeck({
+      kind,
+      title: lang === 'en' ? 'Exam words' : (lang === 'de' ? 'German words' : A.langs.name(lang) + ' words'),
+      emoji: lang === 'en' ? '🎓' : (lang === 'de' ? '🇩🇪' : '📘'),
+      group: 'custom',
+    });
     const added = A.store.addCards(d.id, [{
       term: w.w,
       tr: w.en || w.def || w.zh || '',
@@ -254,12 +192,19 @@
   function meaning(w) {
     return w.def || w.en || w.zh || '';
   }
+  function credit(lang) {
+    return t(lang === 'en' ? 'words.credit' : (PACKS[lang]?.credit || 'words.credit'));
+  }
 
   A.views.words = {
+    live: true,
     render(root, params, query) {
+      adoptLocal();
       const my = ++seq;
-      const lang = query.get('lang') === 'de' ? 'de' : 'en';
-      const exam = lang === 'en' && (query.get('exam') === 'gre' || query.get('exam') === 'ielts') ? query.get('exam') : 'all';
+      const asked = query.get('lang') || 'en';
+      const lang = asked === 'en' || PACKS[asked] ? asked : 'en';
+      const choices = wordLangs(lang);
+      const exam = 'all';
       const lv = LEVELS.includes(query.get('lv')) ? query.get('lv') : 'all';
       const mode = params[0] === 'practice' ? 'practice' : 'browse';
       const open = mode === 'browse' && params[0] ? params[0] : '';
@@ -269,15 +214,9 @@
           A.rich(t('words.title'), 'h1'),
           h('p', { class: 'lede' }, t('words.lede'))),
         h('div', { class: 'xw-tools' },
-          A.segmented([
-            { value: 'en', label: A.langs.name('en') },
-            { value: 'de', label: A.langs.name('de') },
-          ], lang, (v) => { limit = 60; pack = null; q = ''; A.go(hrefFor(v, 'all', 'all')); }),
-          lang === 'en' ? A.segmented([
-            { value: 'all', label: t('words.all') },
-            { value: 'ielts', label: t('words.ielts') },
-            { value: 'gre', label: t('words.gre') },
-          ], exam, (v) => { limit = 60; pack = null; A.go(hrefFor(lang, v, lv)); }) : null,
+          choices.length > 1
+            ? A.segmented(choices.map((code) => ({ value: code, label: A.langs.name(code) })), lang, (v) => { limit = 60; pack = null; q = ''; A.go(hrefFor(v, 'all', 'all')); })
+            : null,
           A.segmented(
             [{ value: 'all', label: t('words.any') }, ...LEVELS.map((l) => ({ value: l, label: l }))],
             lv,
@@ -286,8 +225,6 @@
           mode === 'practice'
             ? h('a', { class: 'btn btn-ghost', href: hrefFor(lang, exam, lv) }, icon('back', 16), t('words.back'))
             : h('a', { class: 'btn btn-primary', href: hrefFor(lang, exam, lv, 'practice') }, icon('play', 16), t('words.practice'))),
-        langList(),
-        mode === 'browse' ? knownList() : null,
         mode === 'browse'
           ? h('input', {
             class: 'input xw-find', type: 'search', value: q, placeholder: t('words.search'), 'aria-label': t('words.search'),
@@ -299,12 +236,11 @@
 
       const out = root.querySelector('.xw-out');
       repaint = () => {};
-      (lang === 'de' ? loadDe() : loadWords()).then((data) => {
+      (lang === 'en' ? loadWords() : loadPack(lang)).then((data) => {
         if (my !== seq) return;
         const words = data.words || [];
         repaint = () => {
-          root.querySelector('.xw-known')?.replaceWith(knownList());
-          if (mode === 'practice') paintPractice(out, select(words, exam, lv), lang + '|' + exam + '|' + lv, lang);
+          if (mode === 'practice') paintPractice(out, select(words, exam, lv), words, lang + '|' + exam + '|' + lv, lang);
           else if (open) paintWord(out, words, open, lang, exam, lv);
           else paintList(out, select(words, exam, lv), lang, exam, lv);
         };
@@ -327,14 +263,16 @@
             class: 'xw-item' + (isKnown(lang, w.w) ? ' known' : ''),
             href: hrefFor(lang, exam, lv, encodeURIComponent(w.w)),
           },
-            h('span', { class: 'xw-word', lang }, w.w),
+            h('span', { class: 'xw-top' },
+              h('span', { class: 'xw-word', lang }, w.w),
+              isKnown(lang, w.w) ? h('span', { class: 'xw-tick', title: t('words.mark') }, icon('check', 18)) : null),
             h('span', { class: 'xw-mean' }, meaning(w)),
             badges(w))))
         : h('p', { class: 'muted' }, t('words.empty')),
       list.length > limit
         ? h('button', { class: 'btn btn-ghost xw-more', type: 'button', onclick: () => { limit += 60; repaint(); } }, t('words.more'))
         : null,
-      h('p', { class: 'xw-credit muted small' }, t(lang === 'de' ? 'words.credit_de' : 'words.credit')));
+      h('p', { class: 'xw-credit muted small' }, credit(lang)));
   }
 
   function paintWord(out, words, open, lang, exam, lv) {
@@ -370,18 +308,15 @@
           h('button', {
             class: 'btn btn-ghost', type: 'button',
             onclick: () => {
-              const set = knownSet();
               const k = knownKey(lang, w.w);
-              if (set.has(k) || (lang === 'en' && set.has(w.w.toLowerCase()))) {
-                set.delete(k);
-                set.delete(w.w.toLowerCase());
-              } else set.add(k);
-              writeKnown();
+              const bare = w.w.toLowerCase();
+              if (isKnown(lang, w.w)) A.store.touchWords({ forget: lang === 'en' ? [k, bare] : [k] });
+              else A.store.touchWords({ known: [k] });
               repaint();
             },
           }, icon(on ? 'refresh' : 'check', 16), t(on ? 'words.unmark' : 'words.mark')),
           h('button', { class: 'btn btn-primary', type: 'button', onclick: () => saveWord(w, lang) }, icon('plus', 16), t('words.save')))),
-      h('p', { class: 'xw-credit muted small' }, t(lang === 'de' ? 'words.credit_de' : 'words.credit')));
+      h('p', { class: 'xw-credit muted small' }, credit(lang)));
     fillTr(trBox, w, lang);
   }
 
@@ -395,7 +330,7 @@
       !pending && row.word ? A.speakBtn(row.word.split(' · ')[0], row.lang, 'sm') : null);
   }
   function fillTr(box, w, lang) {
-    const langs = chosenLangs().filter((c) => c !== lang);
+    const langs = A.store.meanLangs().filter((c) => c !== lang);
     const title = h('h3', { class: 'esec-title' }, t('words.in_langs'));
     if (!langs.length) {
       box.replaceChildren(title, h('p', { class: 'muted' }, t('words.tr_empty')));
@@ -404,7 +339,7 @@
     const my = ++trSeq;
     trCtrl?.abort();
     trCtrl = new AbortController();
-    const ready = langs.includes('de') && lang !== 'de' ? loadDe().catch(() => null) : Promise.resolve();
+    const ready = Promise.all(langs.filter((c) => PACKS[c]).map((c) => loadPack(c).catch(() => null)));
     ready.then(() => {
       if (my !== trSeq || !box.isConnected) return;
       const local = new Map();
@@ -438,15 +373,52 @@
     });
   }
 
-  function paintPractice(out, list, scope, lang) {
+  function shortMean(s) {
+    const text = String(s || '').replace(/\s+/g, ' ').trim();
+    if (text.length <= 160) return text;
+    const cut = text.slice(0, 157);
+    const sp = cut.lastIndexOf(' ');
+    return (sp > 80 ? cut.slice(0, sp) : cut) + '…';
+  }
+  function meanKey(s) {
+    return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function choicesFor(word, pool) {
+    const right = meaning(word);
+    const seen = new Set([meanKey(right)]);
+    const opts = [{ text: shortMean(right), ok: true }];
+    const bag = pool.filter((w) => w.w !== word.w);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    for (const other of bag) {
+      if (opts.length >= 5) break;
+      const text = meaning(other);
+      const key = meanKey(text);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      opts.push({ text: shortMean(text), ok: false });
+    }
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    return opts;
+  }
+  function learnWord(lang, word) {
+    const key = knownKey(lang, word);
+    A.store.touchWords({ known: [key], learned: [key] });
+  }
+  function paintPractice(out, list, all, scope, lang) {
     const key = `${scope}:${q.trim().toLowerCase()}:${list.length}`;
     if (!pack || pack.key !== key) {
-      let pool = list.filter((w) => !isKnown(lang, w.w));
-      if (!pool.length) pool = list.slice();
+      let pool = list.filter((w) => !isKnown(lang, w.w) && meaning(w));
+      if (!pool.length) pool = list.filter((w) => meaning(w));
       const bag = pool.slice();
       const items = [];
       for (let i = 0; i < 12 && bag.length; i++) items.push(bag.splice(Math.floor(Math.random() * bag.length), 1)[0]);
-      pack = { key, items, i: 0, show: false };
+      pack = { key, items, i: 0, choices: null, picked: null, right: 0 };
     }
     if (!pack.items.length) {
       out.replaceChildren(h('p', { class: 'muted' }, t('words.empty')));
@@ -456,34 +428,47 @@
       out.replaceChildren(
         h('div', { class: 'xw-done' },
           h('h2', { class: 'display sm' }, t('words.done')),
+          h('p', null, t('words.score', { n: pack.right, m: pack.items.length })),
+          h('p', { class: 'muted' }, A.tn('words.learned', learnedCount())),
+          h('p', { class: 'muted' }, t('words.shared')),
           h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { pack = null; repaint(); } }, t('words.round'))));
       return;
     }
     const w = pack.items[pack.i];
-    const prompt = hideWord(meaning(w), w.w);
+    if (!pack.choices) pack.choices = choicesFor(w, all.length > list.length ? all : list);
+    const answered = pack.picked != null;
     out.replaceChildren(
-      h('p', { class: 'xw-count muted' }, t('words.progress', { n: pack.i + 1, m: pack.items.length })),
+      h('p', { class: 'xw-count muted' },
+        t('words.progress', { n: pack.i + 1, m: pack.items.length }),
+        ' · ',
+        A.tn('words.learned', learnedCount())),
       h('article', { class: 'entry xw-quiz' },
-        pack.show
-          ? h('div', { class: 'entry-head' },
-            h('div', null,
-              h('h2', { class: 'headword', lang }, w.w),
-              h('div', { class: 'entry-sub' }, w.ipa ? h('span', { class: 'pron' }, w.ipa) : null, badges(w))),
-            A.speakBtn(w.w, lang, 'lg'))
-          : h('h2', { class: 'xw-prompt' }, prompt || '____'),
-        h('p', { class: 'xw-ex serif', lang }, pack.show ? (w.ex || '') : hideWord(w.ex, w.w)),
-        h('div', { class: 'xw-actions' },
-          pack.show
-            ? [
-              h('button', {
-                class: 'btn btn-ghost', type: 'button',
-                onclick: () => { knownSet().delete(knownKey(lang, w.w)); knownSet().delete(w.w.toLowerCase()); writeKnown(); pack.i++; pack.show = false; repaint(); },
-              }, t('words.again')),
-              h('button', {
-                class: 'btn btn-primary', type: 'button',
-                onclick: () => { knownSet().add(knownKey(lang, w.w)); writeKnown(); pack.i++; pack.show = false; repaint(); },
-              }, t('words.knew')),
-            ]
-            : h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { pack.show = true; repaint(); } }, t('words.reveal')))));
+        h('p', { class: 'flash-ask' }, t('words.pick')),
+        h('div', { class: 'entry-head' },
+          h('div', null,
+            h('h2', { class: 'headword', lang }, w.w),
+            h('div', { class: 'entry-sub' }, w.ipa ? h('span', { class: 'pron' }, w.ipa) : null, w.pos ? h('span', { class: 'pill' }, w.pos) : null, badges(w))),
+          A.speakBtn(w.w, lang, 'lg')),
+        h('div', { class: 'xw-opts' }, pack.choices.map((opt, i) => h('button', {
+          class: 'opt' + (answered && opt.ok ? ' right' : '') + (answered && pack.picked === i && !opt.ok ? ' wrong' : ''),
+          type: 'button',
+          disabled: answered,
+          onclick: () => {
+            if (pack.picked != null) return;
+            pack.picked = i;
+            if (opt.ok) {
+              pack.right++;
+              learnWord(lang, w.w);
+            }
+            repaint();
+          },
+        }, h('span', { class: 'opt-n' }, i + 1), h('span', null, opt.text)))),
+        answered
+          ? h('div', { class: 'xw-actions' },
+            h('button', {
+              class: 'btn btn-primary', type: 'button',
+              onclick: () => { pack.i++; pack.choices = null; pack.picked = null; repaint(); },
+            }, t('words.next')))
+          : null));
   }
 })();

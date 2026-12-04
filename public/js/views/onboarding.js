@@ -98,8 +98,7 @@
             h('li', null, icon('grammar'), h('span', null, t('onb.f3'))),
             h('li', null, icon('read'), h('span', null, t('onb.f4')))),
           h('div', { class: 'row gap wrap' },
-            h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: () => { st.step = st.target ? 2 : 1; draw(); } }, t('onb.start'), icon('arrow', 18)),
-            h('button', { class: 'btn btn-ghost btn-lg', type: 'button', onclick: () => A.devices.enterCode() }, icon('refresh', 18), t('onb.have_code'))),
+            h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: () => { st.step = st.target ? 2 : 1; draw(); } }, t('onb.start'), icon('arrow', 18))),
           h('p', { class: 'muted small onb-note' }, t('onb.local'), ' ', h('a', { href: '#/about' }, t('foot.about')))),
 
         () => h('section', { class: 'onb-step' },

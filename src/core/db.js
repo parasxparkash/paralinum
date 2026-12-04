@@ -14,6 +14,11 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS pair (id TEXT PRIMARY KEY, d TEXT NOT NULL, exp INTEGER NOT NULL)',
   // Sync: copies encrypted on the device. The server does not know the key.
   'CREATE TABLE IF NOT EXISTS sync (id TEXT PRIMARY KEY, auth TEXT NOT NULL, v INTEGER NOT NULL, d TEXT NOT NULL, t INTEGER NOT NULL)',
+  // Accounts: the login. The password is a hash; the session row stores a hash of the token, not the token.
+  'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, pass TEXT NOT NULL, t INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL)',
+  // One copy of a person's cards, progress and practice words. The account is the copy; a device does not keep its own.
+  'CREATE TABLE IF NOT EXISTS account_data (uid TEXT PRIMARY KEY, v INTEGER NOT NULL, d TEXT NOT NULL, t INTEGER NOT NULL)',
   // Files of a sync copy (recordings, photos of your own), each encrypted on the device like the copy itself.
   'CREATE TABLE IF NOT EXISTS media (sid TEXT NOT NULL, name TEXT NOT NULL, d TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (sid, name))',
   // Reports about wrong AI answers: after a few independent reports the shared entry is regenerated.
@@ -81,6 +86,7 @@ export async function cleanup(db) {
   const now = Date.now();
   await db.batch([
     db.prepare('DELETE FROM hits WHERE exp < ?').bind(now),
+    db.prepare('DELETE FROM sessions WHERE exp < ?').bind(now),
     db.prepare('DELETE FROM pair WHERE exp < ?').bind(now),
     // sync copies nobody has touched for more than 400 days
     db.prepare('DELETE FROM sync WHERE t < ?').bind(now - 400 * 864e5),

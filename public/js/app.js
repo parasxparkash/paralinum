@@ -122,6 +122,15 @@
     const app = document.getElementById('app');
     const { name, params, query } = parse();
 
+    if (!A.framed && !A.account?.signedIn()) {
+      document.body.className = 'onboarding-mode';
+      const main = h('main', { class: 'onb-main' });
+      app.replaceChildren(main);
+      current = { view: { leave() {} } };
+      A.account.screen(main);
+      return;
+    }
+
     if (!A.store.ready && OPEN_BEFORE_SETUP.includes(name)) {
       document.body.className = 'onboarding-mode view-' + name;
       const main = h('main', { class: 'shell main' });
@@ -481,12 +490,17 @@
   async function start() {
     await A.store.open(); // the cards are in IndexedDB: read them before anything is drawn
     A.store.load();
+    A.account.load();
     applyTheme();
     window.addEventListener('hashchange', route);
     prefersDark.addEventListener?.('change', () => { applyTheme(); if (A.store.settings?.theme === 'auto') route(); });
+    if (!A.framed && A.account.signedIn()) {
+      try { await A.account.adopt(); }
+      catch { A.toast(t('acct.offline'), 'error'); }
+    }
     route();
     if (A.framed) { document.documentElement.classList.add('framed'); return; } // a look's preview: no sync, no AI, no worker
-    A.sync.start();
+    A.account.watch();
     A.remind.start();
     refill();
     setTimeout(() => filler.daily(), 20000); // the daily share of a big deck's empty fields

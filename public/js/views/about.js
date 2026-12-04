@@ -49,53 +49,16 @@
     },
   };
 
-  /* Linking by the URL from a QR code: #/link/CODE. Always asks for confirmation. */
+  /* Old device-link codes. Sign in with the account instead; the code is not used. */
   A.views.link = {
-    render(root, [raw]) {
-      const code = A.sync.normCode(raw);
-      history.replaceState(null, '', location.pathname + '#/link'); // the code does not stay in the history
+    render(root) {
+      history.replaceState(null, '', location.pathname + '#/link');
       const card = h('div', { class: 'link-card' });
       root.append(h('section', { class: 'link-page' }, card));
-
-      const confirmStep = () => {
-        card.replaceChildren(
-          h('div', { class: 'link-ico' }, icon('refresh', 30)),
-          h('h1', { class: 'display sm' }, t('sync.confirm_title')),
-          h('p', { class: 'muted' }, t('sync.confirm_text')),
-          h('p', { class: 'code-show' }, code.length === 16 ? A.sync.formatCode(code) : raw),
-          h('div', { class: 'row gap center wrap' },
-            h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: run }, t('sync.connect')),
-            h('a', { class: 'btn btn-ghost btn-lg', href: '#/' }, t('common.cancel'))),
-          h('p', { class: 'small muted' }, h('a', { href: '#/about' }, t('sync.how'))));
-      };
-
-      async function run() {
-        card.replaceChildren(A.loading(t('sync.connecting')));
-        try {
-          const kind = await A.sync.join(code);
-          A.applyTheme();
-          A.applyLang();
-          card.replaceChildren(
-            h('div', { class: 'link-ico ok' }, icon('check', 30)),
-            h('h1', { class: 'display sm' }, t(kind === 'link' ? 'sync.joined_link' : 'sync.joined_transfer')),
-            h('div', { class: 'row gap center' },
-              h('a', { class: 'btn btn-primary btn-lg', href: '#/' }, t('sync.open_cards'))));
-        } catch (e) {
-          card.replaceChildren(
-            h('div', { class: 'link-ico bad' }, icon('x', 30)),
-            h('h1', { class: 'display sm' }, A.sync.errorText(e)),
-            h('div', { class: 'row gap center' },
-              h('a', { class: 'btn btn-ghost btn-lg', href: '#/' }, t('study.back'))));
-        }
-      }
-
-      if (code.length === 16) confirmStep();
-      else {
-        card.replaceChildren(
-          h('div', { class: 'link-ico bad' }, icon('x', 30)),
-          h('h1', { class: 'display sm' }, t('sync.err_code')),
-          h('a', { class: 'btn btn-ghost', href: '#/' }, t('study.back')));
-      }
+      card.replaceChildren(
+        h('h1', { class: 'display sm' }, t('acct.title')),
+        h('p', { class: 'muted' }, t('acct.instead')),
+        h('a', { class: 'btn btn-primary', href: '#/' }, t('acct.login')));
     },
   };
 })();

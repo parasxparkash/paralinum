@@ -18,9 +18,9 @@
     "run_worker_first": ["/api/*", "/mcp", "/mcp/*", "/s/*", "/look/*", "/.well-known/ai-catalog.json", "/.well-known/mcp-registry-auth"]
   },
 
-  // The database is created automatically on the first deploy (wrangler ≥ 4.45), the schema on the first request
+  // Cloud D1. The binding name stays DB; database_id keeps deploys on this database.
   "d1_databases": [
-    { "binding": "DB", "database_name": "ordkort" }
+    { "binding": "DB", "database_name": "paralinum", "database_id": "c154ded9-bc67-44f1-a91f-2b830cc52d74" }
   ],
 
   // Workers AI on the site's own account: the synthetic voice (MeloTTS) for cards with no recording, in English,

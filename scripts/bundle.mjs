@@ -26,6 +26,7 @@ export const APP_SCRIPTS = [
   'js/ui.js',
   'js/qr.js',
   'js/sync.js',
+  'js/account.js',
   'js/apkg.js',
   'js/anki.js', // after ui.js: it takes h, icon and t from it when it loads
   'js/look.js',

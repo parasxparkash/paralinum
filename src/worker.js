@@ -6,6 +6,7 @@ import { clientKey, burst } from './core/limits.js';
 import { HttpError, errorResponse } from './core/util.js';
 import * as api from './ai/routes.js';
 import * as sync from './decks/sync.js';
+import * as accounts from './auth/accounts.js';
 import * as share from './decks/share.js';
 import * as images from './sources/images.js';
 import * as voice from './sources/voice.js';
@@ -27,7 +28,7 @@ const CORS = {
 const PREFLIGHT = {
   ...CORS,
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Token, X-Lib-Token, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Token, X-Lib-Token, X-Requested-With',
   'Access-Control-Max-Age': '86400',
 };
 function forSite(res) {
@@ -83,6 +84,17 @@ async function route(request, env, url) {
       if (m === 'GET' && id && !sub) return await library.get(env, key, id);
       if (m === 'POST' && id && sub) return await library.act(request, env, key, id, sub);
       if (m === 'DELETE' && id) return await library.remove(request, env, id);
+    }
+    if (name === 'auth') {
+      if (m === 'POST' && id === 'register') return await accounts.register(request, env, key);
+      if (m === 'POST' && id === 'login') return await accounts.login(request, env, key);
+      if (m === 'POST' && id === 'logout') return await accounts.logout(request, env);
+      if (m === 'GET' && id === 'me') return await accounts.me(request, env);
+    }
+    if (name === 'account' && !id) {
+      if (m === 'GET') return await accounts.readData(request, env);
+      if (m === 'PUT') return await accounts.writeData(request, env);
+      if (m === 'DELETE') return await accounts.clearData(request, env);
     }
     if (name === 'pair') {
       if (m === 'POST' && !id) return await sync.pairCreate(request, env, key);
