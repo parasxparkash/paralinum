@@ -107,6 +107,50 @@
     chosen = langChoices().filter((c) => next.has(c));
     try { localStorage.setItem(LANGS_KEY, JSON.stringify(chosen)); } catch { /* storage blocked */ }
   }
+  function knownByLang() {
+    const groups = new Map();
+    for (const key of knownSet()) {
+      const cut = key.indexOf(':');
+      const code = cut > 0 ? key.slice(0, cut) : 'en';
+      const word = cut > 0 ? key.slice(cut + 1) : key;
+      if (!word) continue;
+      const list = groups.get(code) || [];
+      if (!list.includes(word)) list.push(word);
+      groups.set(code, list);
+    }
+    for (const list of groups.values()) list.sort((a, b) => a.localeCompare(b));
+    return [...groups.entries()].sort((a, b) => A.langs.name(a[0]).localeCompare(A.langs.name(b[0])));
+  }
+  function knownFile() {
+    return {
+      languages: knownByLang().map(([code, words]) => ({ code, name: A.langs.name(code), words })),
+    };
+  }
+  function downloadKnown() {
+    const blob = new Blob([JSON.stringify(knownFile(), null, 2) + '\n'], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'known.json' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+  function knownList() {
+    const rows = knownByLang();
+    return h('section', { class: 'xw-known' },
+      h('div', { class: 'xw-known-head' },
+        h('h2', null, t('words.known_h')),
+        h('button', { class: 'btn btn-ghost', type: 'button', onclick: downloadKnown }, t('words.known_save'))),
+      rows.length
+        ? h('ul', { class: 'xw-known-list' }, rows.map(([code, words]) =>
+          h('li', { class: 'xw-known-row' },
+            h('span', { class: 'xw-known-lang', lang: code }, A.langs.name(code)),
+            h('span', { class: 'xw-known-words' }, words.map((word) =>
+              h('a', {
+                href: hrefFor(code === 'de' ? 'de' : 'en', 'all', 'all', encodeURIComponent(word)),
+                lang: code,
+              }, word))))))
+        : h('p', { class: 'xw-known-empty muted' }, t('words.known_empty')));
+  }
   function langList() {
     const on = new Set(chosenLangs());
     return h('fieldset', { class: 'xw-langs' },
@@ -243,6 +287,7 @@
             ? h('a', { class: 'btn btn-ghost', href: hrefFor(lang, exam, lv) }, icon('back', 16), t('words.back'))
             : h('a', { class: 'btn btn-primary', href: hrefFor(lang, exam, lv, 'practice') }, icon('play', 16), t('words.practice'))),
         langList(),
+        mode === 'browse' ? knownList() : null,
         mode === 'browse'
           ? h('input', {
             class: 'input xw-find', type: 'search', value: q, placeholder: t('words.search'), 'aria-label': t('words.search'),
@@ -258,6 +303,7 @@
         if (my !== seq) return;
         const words = data.words || [];
         repaint = () => {
+          root.querySelector('.xw-known')?.replaceWith(knownList());
           if (mode === 'practice') paintPractice(out, select(words, exam, lv), lang + '|' + exam + '|' + lv, lang);
           else if (open) paintWord(out, words, open, lang, exam, lv);
           else paintList(out, select(words, exam, lv), lang, exam, lv);

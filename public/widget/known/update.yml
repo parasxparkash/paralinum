@@ -1,0 +1,41 @@
+# Copy to .github/workflows/known-words.yml in the GitHub Pages repository.
+# Repository variable WORDS_URL must be a public JSON address. The browser on
+# github.io never calls it: this job downloads the file and commits known.json.
+name: Update known words
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the word list
+        env:
+          WORDS_URL: ${{ vars.WORDS_URL }}
+        run: |
+          test -n "$WORDS_URL" || { echo "Set the repository variable WORDS_URL"; exit 1; }
+          curl -fsSL --retry 3 --max-time 60 "$WORDS_URL" -o known.json
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            const data = JSON.parse(readFileSync('known.json', 'utf8'));
+            const rows = Array.isArray(data.languages) ? data.languages
+              : Array.isArray(data) ? data : null;
+            if (!rows) { console.error('JSON must be { languages: [...] } or a list of lang:word keys'); process.exit(1); }
+          "
+
+      - name: Commit known.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add known.json
+          git diff --staged --quiet && exit 0
+          git commit -m "Update the words shown on the site"
+          git push

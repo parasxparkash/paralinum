@@ -2013,6 +2013,29 @@ textarea.input.code { font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, mon
 .xw-item .pill, .xw-entry .pill, .xw-quiz .pill { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
 .xw-more { margin-top: 16px; }
 .xw-credit { max-width: 68ch; margin-top: 22px; }
+.xw-known { margin: 0 0 16px; }
+.xw-known-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.xw-known h2 { margin: 0; font: 650 15px/1.3 var(--font-ui); }
+.xw-known-empty { margin: 0; }
+.xw-known-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; }
+.xw-known-row {
+  display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  gap: 8px 14px; align-items: start;
+  padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card);
+}
+.xw-known-lang { font: 650 14px/1.3 var(--font-ui); padding-top: 5px; }
+.xw-known-words { display: flex; flex-wrap: wrap; gap: 6px; }
+.xw-known-words a {
+  text-decoration: none; color: inherit;
+  font: 620 16px/1.2 var(--font-serif);
+  padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 72%, var(--blue-soft));
+}
+.xw-known-words a:hover { background: var(--blue-soft); }
+@media (max-width: 560px) {
+  .xw-known-row { grid-template-columns: 1fr; gap: 6px; }
+  .xw-known-lang { padding-top: 0; }
+}
 .xw-langs { border: 0; margin: 0 0 12px; padding: 0; }
 .xw-langs legend { font: 650 15px/1.3 var(--font-ui); margin-bottom: 8px; }
 .xw-lang-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }

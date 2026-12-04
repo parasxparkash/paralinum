@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Words you know</title>
+  <link rel="stylesheet" href="known.css">
+  <script src="known.js" defer></script>
+</head>
+<body>
+  <!-- Copy this folder to the GitHub Pages repository.
+       known.js only reads known.json next to it.
+       The workflow in update.yml downloads that file: set the repository variable WORDS_URL
+       to a public address that returns {"languages":[{"code":"en","name":"English","words":["apple"]}]}.
+       Download that file from the Words page in Paralinum, then put it where WORDS_URL points. -->
+  <main id="known" class="known"></main>
+</body>
+</html>
