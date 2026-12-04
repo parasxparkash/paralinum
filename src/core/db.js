@@ -30,6 +30,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS libmarks (id TEXT NOT NULL, who TEXT NOT NULL, kind TEXT NOT NULL, v INTEGER NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (id, who, kind))',
   // Decks shared by link (public to anyone who has the link, deleted after a year).
   'CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, d TEXT NOT NULL, t INTEGER NOT NULL)',
+  // A public count of words learned per language, for a GitHub README image. The write token is stored as a hash.
+  'CREATE TABLE IF NOT EXISTS statcards (id TEXT PRIMARY KEY, auth TEXT NOT NULL, d TEXT NOT NULL, t INTEGER NOT NULL)',
 ];
 
 let ready = null;

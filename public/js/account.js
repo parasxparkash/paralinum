@@ -176,20 +176,79 @@
     root.replaceChildren(h('div', { class: 'onb' }, h('section', { class: 'onb-step acct' }, form)));
   }
 
-  function card() {
+  function copyId(id) {
     const { h, icon, t } = A;
-    if (!session) return h('section', { class: 'set-card' });
     const copy = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, icon('copy', 16), t('acct.copy'));
-    copy.addEventListener('click', () => navigator.clipboard?.writeText(session.id).then(() => A.toast(t('sync.copied'))));
-    return h('section', { class: 'set-card' },
-      h('h2', null, t('acct.title')),
-      h('p', { class: 'muted small' }, t('acct.cloud')),
-      h('p', null, session.email),
-      h('div', { class: 'row gap wrap' },
-        h('code', { class: 'code-show' }, session.id),
-        copy,
-        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: logout }, icon('close', 16), t('acct.out'))));
+    copy.addEventListener('click', () => navigator.clipboard?.writeText(id).then(() => A.toast(t('sync.copied'))));
+    return copy;
   }
 
-  A.account = { load, signedIn, adopt, watch, clear, logout, screen, card, pause: (v) => { quiet = v; } };
+  function card() {
+    const { h, icon, t } = A;
+    if (!session) {
+      return h('section', { class: 'set-card', id: 'account-card' },
+        h('h2', null, t('acct.title')),
+        h('p', { class: 'muted small' }, t('acct.lede')),
+        h('a', { class: 'btn btn-primary btn-sm', href: '#/' }, icon('user', 16), t('acct.login')));
+    }
+    return h('section', { class: 'set-card', id: 'account-card' },
+      h('h2', null, t('acct.title')),
+      h('p', { class: 'muted small' }, t('acct.signed')),
+      h('div', { class: 'set-row' },
+        h('div', { class: 'set-label' }, h('b', null, t('acct.email'))),
+        h('div', { class: 'set-ctl' }, h('span', { class: 'acct-email' }, session.email))),
+      h('div', { class: 'set-row' },
+        h('div', { class: 'set-label' }, h('b', null, t('acct.id')), h('small', null, t('acct.cloud'))),
+        h('div', { class: 'set-ctl row gap' }, h('code', { class: 'acct-email' }, session.id), copyId(session.id))),
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: logout }, icon('close', 16), t('acct.out')));
+  }
+
+  /* The person icon in the header: who is signed in, or a way to sign in. */
+  function menuButton() {
+    const { h, icon, t } = A;
+    const btn = h('button', {
+      class: 'icon-btn' + (session ? ' signed' : ''),
+      type: 'button',
+      title: session ? session.email : t('acct.login'),
+      'aria-label': session ? t('acct.signed') + ', ' + session.email : t('acct.login'),
+      'aria-expanded': 'false',
+      'aria-haspopup': 'dialog',
+    }, icon('user'));
+    const slot = h('span', { class: 'acct-slot' }, btn);
+    const shut = () => {
+      slot.querySelector('.acct-pop')?.remove();
+      btn.setAttribute('aria-expanded', 'false');
+    };
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (slot.querySelector('.acct-pop')) { shut(); return; }
+      const pop = session
+        ? h('div', { class: 'acct-pop', role: 'dialog', 'aria-label': t('acct.title') },
+          h('p', { class: 'acct-pop-k' }, t('acct.signed')),
+          h('p', { class: 'acct-pop-email' }, session.email),
+          h('p', { class: 'acct-pop-id' }, h('span', null, t('acct.id')), h('code', null, session.id)),
+          h('div', { class: 'row gap wrap' },
+            h('a', { class: 'btn btn-ghost btn-sm', href: '#/settings' }, icon('settings', 16), t('nav.settings')),
+            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: logout }, icon('close', 16), t('acct.out'))))
+        : h('div', { class: 'acct-pop', role: 'dialog', 'aria-label': t('acct.login') },
+          h('p', { class: 'muted small' }, t('acct.lede')),
+          h('a', { class: 'btn btn-primary btn-sm', href: '#/' }, icon('user', 16), t('acct.login')));
+      slot.append(pop);
+      btn.setAttribute('aria-expanded', 'true');
+      const away = (ev) => {
+        if (slot.contains(ev.target)) return;
+        shut();
+        document.removeEventListener('click', away);
+        document.removeEventListener('keydown', onKey);
+      };
+      const onKey = (ev) => { if (ev.key === 'Escape') away(ev); };
+      setTimeout(() => {
+        document.addEventListener('click', away);
+        document.addEventListener('keydown', onKey);
+      }, 0);
+    });
+    return slot;
+  }
+
+  A.account = { load, signedIn, adopt, watch, clear, logout, screen, card, menuButton, pause: (v) => { quiet = v; } };
 })();

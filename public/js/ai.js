@@ -180,12 +180,6 @@
     return cached(key, false, async () => (await api('equiv', body, { signal })).data);
   }
 
-  /* reading mode: one request per piece of text (≤ 600 chars), cached for everyone */
-  function gloss(text, { signal } = {}) {
-    const s = S();
-    return cached(`gloss:${s.target}:${s.native}:${text}`, false, async () => (await api('gloss', { ...pair(), text }, { signal })).data);
-  }
-
   /* cards saved before the dictionary check existed (not Norwegian: that one the browser does itself),
      up to 10 at a time → [{ term, forms, g } | null (not checked this time)] */
   async function check(words) {
@@ -213,5 +207,5 @@
     return A.t('err.' + (e?.kind || 'server'));
   };
 
-  A.ai = { api, words, ready, fill, fillMany, deckTopic, lookup, wikt, chapter, ask, limits, report, gloss, equivalents, check, shareDeck, sharedDeck, errorText, AIError, blocked, call, img, quota: null };
+  A.ai = { api, words, ready, fill, fillMany, deckTopic, lookup, wikt, chapter, ask, limits, report, equivalents, check, shareDeck, sharedDeck, errorText, AIError, blocked, call, img, quota: null };
 })();

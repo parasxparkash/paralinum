@@ -745,6 +745,36 @@
     return changed;
   }
 
+  /* Words learned in each language: practice words marked known or answered right, and cards that count as known.
+     The same word in one language is counted once. */
+  function learnedByLang() {
+    const bags = new Map();
+    const add = (code, word) => {
+      const c = String(code || '').toLowerCase();
+      const w = norm(word);
+      if (!/^[a-z]{2,8}$/.test(c) || !w) return;
+      let set = bags.get(c);
+      if (!set) bags.set(c, set = new Set());
+      set.add(w);
+    };
+    const take = (key) => {
+      const text = String(key || '');
+      const i = text.indexOf(':');
+      if (i > 0) add(text.slice(0, i), text.slice(i + 1));
+    };
+    for (const k of wordKeys('learned')) take(k);
+    for (const k of wordKeys('known')) take(k);
+    for (const [pair, p] of Object.entries(state.pairs || {})) {
+      const target = pair.split(':')[0];
+      for (const c of Object.values(p.cards || {})) {
+        const st = stage(c.box || 0);
+        if (st === 'known' || st === 'mastered') add(target, c.term);
+      }
+    }
+    return [...bags.entries()].map(([code, set]) => ({ code, n: set.size }))
+      .sort((a, b) => b.n - a.n || a.code.localeCompare(b.code));
+  }
+
   /* ---------- sync: snapshot and merge ---------- */
   const DEL_TTL = 180 * 864e5;
   const stamp = (e) => e?.u || e?.created || 0;
@@ -942,6 +972,6 @@
     cacheGet, cacheSet, cacheHas, cacheClear, cacheDel,
     kvGet: read, kvSet: write, kvDel: remove,
     exportData, importData, install, resetAll, usage,
-    wordKeys, touchWords,
+    wordKeys, touchWords, learnedByLang,
   };
 })();

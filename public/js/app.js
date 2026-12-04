@@ -8,10 +8,10 @@
     { id: 'home', href: '#/', icon: 'cards', label: 'nav.cards' },
     { id: 'words', href: '#/words', icon: 'words', label: 'nav.words' },
     { id: 'dict', href: '#/dict', icon: 'book', label: 'nav.dict' },
-    { id: 'read', href: '#/read', icon: 'read', label: 'nav.read' },
+    { id: 'practice', href: '#/practice', icon: 'play', label: 'nav.practice' },
     { id: 'grammar', href: '#/grammar', icon: 'grammar', label: 'nav.grammar' },
   ];
-  const SECTION = { home: 'home', deck: 'home', study: 'home', words: 'words', dict: 'dict', grammar: 'grammar', settings: 'settings', about: 'settings', read: 'read', stats: 'home', insights: 'home', s: 'home', look: 'settings', lib: 'home' };
+  const SECTION = { home: 'home', deck: 'home', study: 'home', words: 'words', dict: 'dict', grammar: 'grammar', settings: 'settings', about: 'settings', practice: 'practice', stats: 'home', insights: 'home', s: 'home', look: 'settings', lib: 'home' };
   const OPEN_BEFORE_SETUP = ['link', 'about', 's', 'look', 'lib']; // available before the first-run setup
 
   let current = null;
@@ -60,7 +60,8 @@
             class: 'icon-btn', type: 'button', title: t('theme.toggle'), 'aria-label': t('theme.toggle'),
             onclick: () => { A.store.set({ theme: isDark() ? 'light' : 'dark' }); applyTheme(); route(); },
           }, icon(isDark() ? 'sun' : 'moon')),
-          h('a', { class: 'icon-btn' + (active === 'settings' ? ' active' : ''), href: '#/settings', title: t('nav.settings'), 'aria-label': t('nav.settings') }, icon('settings')))));
+          h('a', { class: 'icon-btn' + (active === 'settings' ? ' active' : ''), href: '#/settings', title: t('nav.settings'), 'aria-label': t('nav.settings') }, icon('settings')),
+          A.account.menuButton())));
   }
 
   /* ---------- choosing the language you learn ---------- */

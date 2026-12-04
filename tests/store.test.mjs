@@ -338,6 +338,20 @@ test('merge: practice words are the union, so either device keeps them', () => {
   assert.equal(again.ahead, false);
 });
 
+test('learned words are counted once per language', () => {
+  const S = device();
+  S.touchWords({ learned: ['de:Haus', 'de:haus'], known: ['en:apple'] });
+  const deck = S.addDeck({ title: 'Norsk' });
+  S.addCards(deck.id, [{ term: 'bok', tr: 'book' }, { term: 'ny', tr: 'new' }]);
+  const bok = S.cards().find((c) => c.term === 'bok');
+  S.updateCard(bok.id, { box: 4 });
+  assert.equal(JSON.stringify(S.learnedByLang()), JSON.stringify([
+    { code: 'de', n: 1 },
+    { code: 'en', n: 1 },
+    { code: 'nb', n: 1 },
+  ]));
+});
+
 test('merge rejects garbage', () => {
   const A = device();
   assert.throws(() => A.merge(null));

@@ -524,19 +524,6 @@ export async function equivalents(request, env, key) {
   });
 }
 
-/* ---------- reading mode: gloss a piece of text (≤ 600 chars; longer texts come in parts) ---------- */
-export async function gloss(request, env, key) {
-  const b = await readJSON(request, 4000);
-  const { target, native } = pairOf(b);
-  const text = str(b.text, 600);
-  if (text.length < 2) throw new HttpError(400, 'empty');
-  return generate(env, key, `r2:${target}:${native}:${await h32(text)}`, {
-    fresh: false,
-    prompt: () => P.glossPrompt({ target, native, text }),
-    clean: P.cleanGloss,
-  });
-}
-
 // words of the shared bank for a topic, without asking the AI: [] when the bank has none yet
 export async function bankWords(env, { target, native, topic, level = 'A1', n = 20 }) {
   const { grp } = await groupOf({ topic, level }, target, native);

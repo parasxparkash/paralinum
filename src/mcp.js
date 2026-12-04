@@ -131,13 +131,13 @@ them: \`.btn-primary { --bg: …; --fg: …; --edge: …; }\`. Kinds: .btn-prima
 
 ### Every screen
 
-The <body> has a class for the screen: view-home, view-deck, view-study, view-dict, view-read,
+The <body> has a class for the screen: view-home, view-deck, view-study, view-dict, view-practice,
 view-grammar, view-stats, view-insights, view-settings, view-about (and onboarding-mode on the first run). Use it
 to style one screen only: \`.view-study main { … }\`.
 
     header.top > .shell.top-in       the top bar
       a.brand (svg.logo, .brand-name)     the logo
-      nav.tabs > a.tab (.active)          Cards, Dictionary, Reading, Grammar
+      nav.tabs > a.tab (.active)          Cards, Words, Dictionary, Practice, Grammar
       .top-actions: button.pair (.pair-from, .pair-to: the languages), .icon-btn (theme, settings)
     main.shell.main                  the screen; .shell sets the width of the page
     dialog.modal (.modal-head, .modal-body, .modal-foot)   dialogs; .toast for short messages
@@ -149,9 +149,9 @@ to style one screen only: \`.view-study main { … }\`.
 - A deck (view-deck): section.deck-head (.deck-hero, .deck-hero-emoji, h1.display.sm), .list-head, .word-list of
   details.wrow (.w-term, .w-tr, .pips, .wdetail).
 - Study (view-study): see The study card.
-- Dictionary (view-dict), Reading (view-read), Grammar (view-grammar): a
-  section.page-head (h1.display, p.lede), then form.search / .read-body /
-  .gram-layout (nav.toc, .gram-article).
+- Dictionary (view-dict), Practice (view-practice), Grammar (view-grammar): a
+  section.page-head (h1.display, p.lede), then form.search / .prac-kinds (a.mode-row for
+  match, gap fill and English-to-target) / .gram-layout (nav.toc, .gram-article).
 - Statistics (view-stats): .stat-tiles (.stat-tile), section.chart-card (svg.chart).
 - Settings (view-settings): .set-grid of section.set-card (.set-row, .set-label, .set-ctl).
 Common parts: .page-head, .display (big serif headings), .lede, .muted, .chips, .pill, .badge, .input, .select,

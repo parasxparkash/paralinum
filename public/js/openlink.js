@@ -1,7 +1,7 @@
 /* A Paralinum address → the app's route. Only its route (#/s/ID, /s/ID, #/lib/ID…) is used. */
 (() => {
   const A = window.App;
-  const ROUTES = new Set(['', 's', 'lib', 'look', 'library', 'dict', 'grammar', 'read', 'link']);
+  const ROUTES = new Set(['', 's', 'lib', 'look', 'library', 'dict', 'grammar', 'practice', 'link']);
 
   // an address (or a route) → the app's #/route, or null when it is not one of ours
   function routeOf(text) {

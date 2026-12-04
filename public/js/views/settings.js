@@ -101,6 +101,62 @@
       h('p', { class: 'small muted safe-note' }, icon('info', 14), t('mcp.private')));
   }
 
+  /* Counts per language, and a public JSON address for a GitHub portfolio. The write token stays on this device. */
+  const STAT_KEY = 'ordkort.statcard';
+  function statSaved() {
+    try {
+      const v = JSON.parse(localStorage.getItem(STAT_KEY) || 'null');
+      return v?.id && v?.token ? v : null;
+    } catch { return null; }
+  }
+  function learnedCard() {
+    const rows = A.store.learnedByLang().map((r) => ({ ...r, name: A.langs.name(r.code) }));
+    const max = Math.max(1, ...rows.map((r) => r.n));
+    const total = rows.reduce((n, r) => n + r.n, 0);
+    const saved = statSaved();
+    const link = saved ? `${location.origin}/api/stats/${saved.id}` : '';
+    const field = link
+      ? h('input', { class: 'input stat-md', readonly: true, value: link, 'aria-label': t('set.stat_copy'), onfocus: (e) => e.target.select() })
+      : null;
+    const go = h('button', {
+      class: 'btn btn-primary btn-sm', type: 'button', disabled: !rows.length && !saved,
+    }, icon(saved ? 'refresh' : 'share', 16), t(saved ? 'set.stat_update' : 'set.stat_make'));
+    const copy = link
+      ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, icon('copy', 16), t('set.stat_copy'))
+      : null;
+    copy?.addEventListener('click', () => navigator.clipboard?.writeText(link).then(() => A.toast(t('set.stat_copied'), 'ok')));
+    go.addEventListener('click', async () => {
+      const body = JSON.stringify({ languages: rows });
+      go.disabled = true;
+      try {
+        const have = statSaved();
+        let res = have
+          ? await A.ai.call('stats/' + have.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + have.token }, body })
+          : null;
+        if (!res || res.status === 401 || res.status === 404) {
+          res = await A.ai.call('stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.id || !data.token) throw new Error('stats');
+          localStorage.setItem(STAT_KEY, JSON.stringify({ id: data.id, token: data.token }));
+        } else if (!res.ok) throw new Error('stats');
+        A.toast(t('set.saved'), 'ok');
+        A.route();
+      } catch { A.toast(t('set.stat_fail'), 'error'); }
+      finally { go.disabled = false; }
+    });
+    return h('section', { class: 'set-card', id: 'learned-card' },
+      h('h2', null, t('set.learned')),
+      h('p', { class: 'muted small' }, rows.length ? A.tn('set.learned_total', total) : t('set.learned_empty')),
+      rows.length ? h('div', { class: 'lang-stats' }, rows.map((r) => h('div', { class: 'lang-stat' },
+        h('b', { lang: r.code }, r.name),
+        h('span', { class: 'lang-stat-n' }, String(r.n)),
+        h('span', { class: 'lang-stat-bar' }, h('i', { style: `width:${Math.max(4, Math.round((r.n / max) * 100))}%` }))))) : null,
+      h('p', { class: 'muted small' }, t('set.learned_hint')),
+      link ? h('p', { class: 'muted small' }, t('set.stat_hint')) : null,
+      field,
+      h('div', { class: 'row gap wrap' }, go, copy));
+  }
+
   A.views.settings = {
     leave() { A.look.unpreview(); }, // the sample's CSS is only for this page
     render(root) {
@@ -189,6 +245,8 @@
           A.rich(t('set.title'), 'h1'),
           h('p', { class: 'lede' }, t('set.lede'))),
         h('div', { class: 'set-grid' }, col(
+          at(0, A.account.card()),
+          at(0, learnedCard()),
           at(1, card(t('set.languages'),
             row(t('set.target'), t('set.target_hint'), (() => {
               const offered = A.langs.learn;
@@ -258,7 +316,6 @@
                     L.name !== L.en ? h('small', null, L.en) : null));
                 })));
             })())),
-          at(4, A.account.card()),
           at(6, card(t('set.ai'),
             h('p', { class: 'muted small' }, t('set.ai_hint')),
             row(t('set.quota'), t('set.quota_hint'), quotaEl),

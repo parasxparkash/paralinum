@@ -14,6 +14,7 @@ import * as library from './decks/library.js';
 import * as mcp from './mcp.js';
 import * as preview from './decks/preview.js';
 import { warmOne } from './ai/warm.js';
+import * as statcard from './stats/card.js';
 const DAILY = '17 3 * * *'; // the daily cron in wrangler.jsonc; the other one fills the word bank
 
 /* The site's own pages may ask the API at another address of this Worker (its workers.dev one, public/js/config.js
@@ -45,7 +46,6 @@ const POST = {
   chapter: api.chapter,
   ask: api.ask,
   report: api.report,
-  gloss: api.gloss,
   equiv: api.equivalents,
   check: api.check,
   wikt: api.wikt,
@@ -84,6 +84,11 @@ async function route(request, env, url) {
       if (m === 'GET' && id && !sub) return await library.get(env, key, id);
       if (m === 'POST' && id && sub) return await library.act(request, env, key, id, sub);
       if (m === 'DELETE' && id) return await library.remove(request, env, id);
+    }
+    if (name === 'stats') {
+      if (m === 'POST' && !id) return await statcard.statsCreate(request, env, key);
+      if (m === 'PUT' && id && !sub) return await statcard.statsUpdate(request, env, id);
+      if (m === 'GET' && id && !sub) return await statcard.statsGet(env, id);
     }
     if (name === 'auth') {
       if (m === 'POST' && id === 'register') return await accounts.register(request, env, key);

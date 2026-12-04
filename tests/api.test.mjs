@@ -429,6 +429,31 @@ test('an account stores its data in the cloud and a second sign-in reads it', as
   assert.equal(r.status, 401);
 });
 
+test('a public stats address returns JSON a portfolio can draw itself', async () => {
+  let r = await call('stats', { method: 'POST', body: { languages: [] } });
+  assert.equal(r.status, 400);
+  r = await call('stats', { method: 'POST', body: { languages: [{ code: 'de', name: 'German', n: 12 }, { code: 'en', name: 'English', n: 3 }] } });
+  assert.equal(r.status, 200);
+  const made = await r.json();
+  assert.match(made.id, /^[0-9A-HJKMNP-TV-Z]{8}$/);
+  assert.match(made.token, /^[a-f0-9]{32}$/);
+
+  r = await call('stats/' + made.id);
+  assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  assert.match(r.headers.get('content-type'), /application\/json/);
+  assert.deepEqual(await r.json(), {
+    id: made.id,
+    languages: [{ code: 'de', name: 'German', n: 12 }, { code: 'en', name: 'English', n: 3 }],
+  });
+
+  r = await call('stats/' + made.id, { method: 'PUT', body: { languages: [{ code: 'de', name: 'German', n: 20 }] }, headers: { Authorization: 'Bearer ' + 'ab'.repeat(16) } });
+  assert.equal(r.status, 401);
+  r = await call('stats/' + made.id, { method: 'PUT', body: { languages: [{ code: 'de', name: 'German', n: 20 }] }, headers: { Authorization: 'Bearer ' + made.token } });
+  assert.equal(r.status, 200);
+  r = await call('stats/' + made.id);
+  assert.equal((await r.json()).languages[0].n, 20);
+});
+
 // Keep this test last: in Wrangler's local runtime, a request whose body the Worker leaves unread (as it must
 // here) breaks the next request on the same connection ("Network connection lost"). Cloudflare itself does not.
 test('a body without Content-Length is cut off at the limit, not read whole', async () => {
