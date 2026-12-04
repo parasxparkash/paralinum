@@ -104,7 +104,8 @@
   async function words({ topic, custom, phrases, level, n, signal }) {
     const have = A.store.cards().map((c) => c.term);
     const { data } = await api('words', { ...pair(), topic, custom, phrases, level, n, have }, { signal });
-    return Array.isArray(data?.words) ? data.words : [];
+    const target = S().target;
+    return (Array.isArray(data?.words) ? data.words : []).filter((w) => w?.term && A.langs.fits(w.term, target));
   }
 
   /* the hand-made Norwegian words of a topic (scripts/anki-decks.mjs), for when the AI is down or busy:
@@ -171,6 +172,14 @@
     return data;
   }
 
+  /* an English exam word in the languages the reader ticked: { tr: [{ lang, word, pron }] } */
+  function equivalents(word, langs, { signal } = {}) {
+    const codes = [...new Set(langs)].filter((c) => A.langs.has(c) && c !== 'en').sort();
+    const body = { word: word.w, def: word.def || word.en || word.zh || '', pos: String(word.pos || '').replace(/\.$/, ''), langs: codes };
+    const key = `eq1:${body.word.toLowerCase()}:${codes.join(',')}:${body.def.slice(0, 48)}`;
+    return cached(key, false, async () => (await api('equiv', body, { signal })).data);
+  }
+
   /* reading mode: one request per piece of text (≤ 600 chars), cached for everyone */
   function gloss(text, { signal } = {}) {
     const s = S();
@@ -204,5 +213,5 @@
     return A.t('err.' + (e?.kind || 'server'));
   };
 
-  A.ai = { api, words, ready, fill, fillMany, deckTopic, lookup, wikt, chapter, ask, limits, report, gloss, check, shareDeck, sharedDeck, errorText, AIError, blocked, call, img, quota: null };
+  A.ai = { api, words, ready, fill, fillMany, deckTopic, lookup, wikt, chapter, ask, limits, report, gloss, equivalents, check, shareDeck, sharedDeck, errorText, AIError, blocked, call, img, quota: null };
 })();

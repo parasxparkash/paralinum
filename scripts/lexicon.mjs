@@ -130,8 +130,8 @@ async function split(files, wanted) {
       for (const [lang, x] of tables) put(lang, x);
       const c = compact(e);
       if (!c) continue;
-      // an English word keeps its translations too (tr: { se: ["čáhci"], kl: ["imeq"] }), the words a topic's
-      // list can be made of in a language the AI knows little (src/ai/routes.js dictionaryWords)
+      // an English word keeps its translations too (tr: { se: ["čáhci"], kl: ["imeq"] }), so a translation
+      // can be checked against what the word means
       if (tables.length && !c.of) {
         c.tr = {};
         for (const [lang, x] of tables) if ((c.tr[lang] ||= []).length < MAX_TRANSLATIONS) c.tr[lang].push(x.t);

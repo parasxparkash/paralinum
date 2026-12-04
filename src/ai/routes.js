@@ -93,7 +93,20 @@ export async function words(request, env, key) {
   // which may still hold words generated before this rule (verbs such as "å ligge" among prepositions)
   const fits = (w) => !tp?.pos || tp.pos.includes(w.pos);
   const bank = (await env.DB.prepare('SELECT norm, data FROM words WHERE grp = ? ORDER BY id LIMIT 500').bind(grp).all()).results || [];
-  const avail = bank.filter((r) => !have.has(r.norm)).map((r) => JSON.parse(r.data)).filter(fits);
+  const rejected = [];
+  const avail = bank.filter((r) => !have.has(r.norm)).flatMap((r) => {
+    let w;
+    try { w = JSON.parse(r.data); } catch { rejected.push(r.norm); return []; }
+    const card = P.forBank(w, target, native);
+    if (!card) { rejected.push(r.norm); return []; }
+    return fits(card) ? [card] : [];
+  });
+  if (rejected.length) {
+    for (let i = 0; i < rejected.length; i += 80) {
+      const part = rejected.slice(i, i + 80);
+      await env.DB.prepare(`DELETE FROM words WHERE grp = ? AND norm IN (${part.map(() => '?').join(',')})`).bind(grp, ...part).run();
+    }
+  }
   if (avail.length >= n) {
     const out = avail.slice(0, n);
     await saveChecked(env, grp, await checkWords(env, target, out, native));
@@ -103,15 +116,15 @@ export async function words(request, env, key) {
   const quota = await takeAI(env, key);
   try {
     const avoid = [...new Set([...bank.map((r) => r.norm), ...[...have].filter(wordLike)])].slice(-220);
-    const dict = tp && !phrases ? await dictionaryWords(env, target, tp, level, n, new Set([...have, ...bank.map((r) => r.norm)])).catch(() => []) : [];
     const raw = await groq(env, phrases
       ? P.phrasesPrompt({ target, native, topic: custom, level, n, avoid })
-      : P.wordsPrompt({ target, native, topic: tp ? tp.en : custom, hint: tp?.hint, only: tp?.pos, level, n, avoid, dict }));
+      : P.wordsPrompt({ target, native, topic: tp ? tp.en : custom, hint: tp?.hint, only: tp?.pos, level, n, avoid }));
     const seen = new Set([...have, ...bank.map((r) => r.norm)]);
     const fresh = [];
-    for (const w of arr(raw.words, 40).map((x) => P.aiWord(x, target))) {
+    for (const w of arr(raw.words, 40).map((x) => P.forBank(P.aiWord(x, target), target, native)).filter(Boolean)) {
       const k = norm(w.term);
-      if (!w.term || !w.tr || !k || seen.has(k) || !fits(w)) continue;
+      // a word of another language than the one being learnt is dropped
+      if (!k || seen.has(k) || !fits(w) || !App.langs.fits(w.term, target)) continue;
       seen.add(k);
       fresh.push({ k, w });
     }
@@ -131,21 +144,6 @@ export async function words(request, env, key) {
     await quota.refund();
     throw e;
   }
-}
-
-/* For a language the AI knows little (not WELL_KNOWN), the words of a topic come from the dictionary: the English words
-   of the same topic in the bank ("the water", "to eat") lead through the translation tables of English Wiktionary to
-   real words of the language ("čáhci", "borrat"), and the AI chooses among them instead of making words up. [] when
-   there are too few (then it writes the words as before, and the checks mark what no dictionary has). */
-async function dictionaryWords(env, target, tp, level, n, known) {
-  if (WELL_KNOWN.includes(target) || target === 'en') return [];
-  const rows = (await env.DB.prepare('SELECT data FROM words WHERE grp LIKE ? ORDER BY id LIMIT 300').bind(`en:%:${tp.id}:${level}`).all()).results || [];
-  const english = [...new Set(rows.map((r) => { try { return JSON.parse(r.data).term; } catch { return ''; } })
-    .map((t) => String(t).trim().replace(/^(the|a|an|to)\s+/i, '')).filter((t) => t && !/\s/.test(t)))].slice(0, 80);
-  if (english.length < n / 2) return [];
-  const found = (await L.fromEnglish(env, target, english)) || [];
-  const fresh = found.filter((d) => !known.has(norm(d.word)) && d.word.split(' ').length <= 3);
-  return fresh.length >= n / 2 ? fresh.slice(0, n * 2) : [];
 }
 
 /* Nouns and verbs are checked against a dictionary once — the official one (ordbokene.no) for Norwegian,
@@ -509,6 +507,23 @@ export async function report(request, env, key) {
   return json({ dropped: false });
 }
 
+/* ---------- an English word listed in the languages the reader selected ---------- */
+export async function equivalents(request, env, key) {
+  const b = await readJSON(request, 2000);
+  const word = str(b.word, 40).trim();
+  if (!/^[\p{L}\p{M}'’-]+(?: [\p{L}\p{M}'’-]+){0,2}$/u.test(word)) throw new HttpError(400, 'bad_word');
+  const langs = [...new Set(arr(b.langs, 8).filter((c) => typeof c === 'string' && App.langs.has(c) && c !== 'en'))].sort();
+  if (!langs.length) throw new HttpError(400, 'bad_lang');
+  const def = str(b.def, 240);
+  const pos = str(b.pos, 24);
+  const cacheKey = `eq1:${word.toLowerCase()}:${langs.join(',')}:${await h32(`${pos}\n${def}`.toLowerCase())}`;
+  return generate(env, key, cacheKey, {
+    fresh: false,
+    prompt: () => P.equivalentsPrompt({ word, def, pos, langs }),
+    clean: (r) => P.cleanEquivalents(r, langs),
+  });
+}
+
 /* ---------- reading mode: gloss a piece of text (≤ 600 chars; longer texts come in parts) ---------- */
 export async function gloss(request, env, key) {
   const b = await readJSON(request, 4000);
@@ -526,7 +541,7 @@ export async function gloss(request, env, key) {
 export async function bankWords(env, { target, native, topic, level = 'A1', n = 20 }) {
   const { grp } = await groupOf({ topic, level }, target, native);
   const rows = (await env.DB.prepare('SELECT data FROM words WHERE grp = ? ORDER BY id LIMIT ?').bind(grp, int(n, 1, 100, 20)).all()).results || [];
-  return rows.map((r) => JSON.parse(r.data));
+  return rows.flatMap((r) => { try { const w = P.forBank(JSON.parse(r.data), target, native); return w ? [w] : []; } catch { return []; } });
 }
 
 export async function limits(request, env, key) {

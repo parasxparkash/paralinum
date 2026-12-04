@@ -59,6 +59,7 @@
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     read: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 15h6M9 19h4"/>',
+    words: '<path d="M4 5.5h8.2A2.3 2.3 0 0 1 14.5 7.8V19H6.4A2.4 2.4 0 0 1 4 16.6z"/><path d="M14.5 8.2H18a2 2 0 0 1 2 2V19h-5.5"/><path d="M7.2 10h4.2M7.2 13.4h3"/>',
     stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/>',
     more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',

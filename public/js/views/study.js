@@ -229,8 +229,6 @@
     const sizeOf = (x) => (x.length > 30 ? ' xl' : x.length > 14 ? ' l' : '');
     const ex = A.store.example(c);
     const { gram, pron, forms } = A.store.shown(c);
-    // pinyin or romaji next to 你好 would be read instead of the characters: on the front only on request
-    const peek = !!romanOf(c);
     // a card with gaps: what is read aloud is the whole sentence
     const cz = A.store.isCloze(c);
     const said = cz ? A.store.plain(c.term) : c.term;
@@ -265,7 +263,7 @@
       frontBody = [ownFront];
     } else if (fwd) {
       frontBody = [A.lt(c.term, T, 'flash-word serif' + sizeOf(c.term), 'div'),
-        pron ? (peek ? peekBtn(pron) : h('div', { class: 'flash-pron' }, pron)) : null, A.speakBtn(c.term, T, 'lg', c)];
+        pron ? h('div', { class: 'flash-pron' }, pron) : null];
     } else {
       frontBody = [A.media.el(c, 'flash-img'), A.lt(tr.text, tr.lang, 'flash-word serif' + sizeOf(tr.text), 'div'), c.pos ? h('div', { class: 'flash-pron' }, t('pos.' + c.pos)) : null];
     }
@@ -295,7 +293,7 @@
         also,
         // the word's other meanings: the translation above is the one the deck's topic needs
         c.alt?.length ? h('p', { class: 'flash-alt' }, h('span', { class: 'muted' }, `${t('card.alt')}: `), A.lt(A.store.altText(c.alt), N, '', 'span')) : null,
-        S.mode !== 'flip' || !fwd || peek ? h('div', { class: 'row gap center' }, pron ? h('span', { class: 'flash-pron' }, pron) : null, A.speakBtn(c.term, T, '', c)) : null,
+        S.mode !== 'flip' || !fwd ? h('div', { class: 'row gap center' }, pron ? h('span', { class: 'flash-pron' }, pron) : null, A.speakBtn(c.term, T, '', c)) : null,
         gram || forms ? h('div', { class: 'flash-gram' },
           gram ? h('span', null, gram) : null,
           forms ? A.lt(forms, T, 'serif') : null) : null,
@@ -357,15 +355,6 @@
     rows.sort((a, b) => A.langs.name(a.lang).localeCompare(A.langs.name(b.lang), 'en'));
     return h('div', { class: 'flash-also' }, rows.map((r) =>
       h('p', null, h('span', { class: 'flash-also-lang' }, A.langs.name(r.lang)), A.lt(r.term, r.lang, 'serif'))));
-  }
-
-  function peekBtn(pron) {
-    return h('button', {
-      class: 'pron-peek', type: 'button',
-      onclick: (e) => { e.stopPropagation(); e.currentTarget.replaceWith(h('div', { class: 'flash-pron' }, pron)); },
-      onpointerdown: (e) => e.stopPropagation(),
-      onkeydown: (e) => e.stopPropagation(), // Enter here opens the pronunciation, not the back of the card
-    }, t('study.show_pron'));
   }
 
   function flipButtons(isNew) {

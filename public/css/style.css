@@ -1247,8 +1247,6 @@ dialog.modal::backdrop { background: rgba(20, 16, 10, 0.45); backdrop-filter: bl
 .about-links { margin: 8px 0 0; padding-inline-start: 18px; font-size: 14px; color: var(--ink-2); }
 .about-links li { margin-bottom: 6px; }
 .fsrs-ctl { display: grid; gap: 6px; justify-items: end; text-align: end; max-width: 260px; }
-.voice-pick { display: grid; gap: 8px; justify-items: stretch; width: max-content; max-width: 100%; }
-.voice-pick .select { width: 100%; min-width: 0; }
 .lib-act { display: grid; gap: 8px; justify-items: center; margin: 4px 0 14px; }
 .mcp-url { margin: 12px 0; }
 .mcp-url .input { flex: 1; min-width: 0; }
@@ -1993,3 +1991,47 @@ textarea.input.code { font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, mon
   }
 }
 .lib-share { margin-top: 10px; }
+
+/* ---------- exam words ---------- */
+.xw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.xw-find { max-width: 520px; margin-bottom: 8px; }
+.xw-count { margin: 4px 0 12px; }
+.xw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.xw-item {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 14px 14px 12px; border-radius: 16px; text-decoration: none; color: inherit;
+  background: var(--card); border: 1.5px solid var(--line);
+}
+.xw-item:hover { border-color: var(--ink-3); }
+.xw-item.known { background: color-mix(in srgb, var(--card) 82%, var(--blue-soft)); }
+.xw-word { font: 640 22px/1.15 var(--font-serif); letter-spacing: -0.02em; }
+.xw-mean {
+  color: var(--ink-2); font-size: 14px; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.xw-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.xw-item .pill, .xw-entry .pill, .xw-quiz .pill { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.xw-more { margin-top: 16px; }
+.xw-credit { max-width: 68ch; margin-top: 22px; }
+.xw-langs { border: 0; margin: 0 0 12px; padding: 0; }
+.xw-langs legend { font: 650 15px/1.3 var(--font-ui); margin-bottom: 8px; }
+.xw-lang-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.xw-lang-list label {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  padding: 7px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card);
+}
+.xw-lang-list small { color: var(--ink-3); }
+.xw-tr-list { list-style: none; margin: 0; padding: 0; }
+.xw-tr-list .xw-tr {
+  display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto auto;
+  align-items: center; gap: 10px; margin: 0; padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.xw-tr-lang { font: 600 12px/1.3 var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.xw-tr-word { font: 620 22px/1.25 var(--font-serif); }
+.xw-entry { margin-top: 8px; }
+.xw-ex { margin: 0; font-size: 20px; line-height: 1.45; }
+.xw-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.xw-quiz { max-width: 720px; }
+.xw-prompt { margin: 0; font: 560 28px/1.35 var(--font-serif); letter-spacing: -0.02em; }
+.xw-done { padding: 28px 0; }

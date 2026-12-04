@@ -113,6 +113,7 @@
     if (!enabled()) return Promise.resolve();
     if (running) return running;
     running = (async () => {
+      let restart = false;
       setStatus('syncing');
       try {
         const k = await ready();
@@ -120,11 +121,12 @@
         for (let attempt = 0; attempt < 4; attempt++) {
           const r = await request(`sync/${k.id}?since=${cfg.v}`, { headers });
           if (r.status === 404 && cfg.v > 0) {
-            // the copy was deleted from another device
+            // the copy was deleted: start a new one from this device instead of staying local-only
             cfg = null; keys = null; saveCfg();
             setStatus('off');
             A.toast(A.t('sync.removed'));
-            return;
+            restart = true;
+            break;
           }
           if (r.status === 403) throw new SyncError('forbidden');
           if (!r.ok && r.status !== 404 && r.status !== 204) throw new SyncError('server');
@@ -138,7 +140,7 @@
             ahead = cfg.dirty || res.ahead;
             if (res.changed) { A.applyTheme?.(); A.refresh?.(); }
           }
-          if (!ahead) break;
+          if (restart || !ahead) break;
           const body = JSON.stringify({ v: cfg.v, d: await seal(k.key, A.store.snapshot()) });
           const p = await request(`sync/${k.id}`, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body });
           if (p.status === 409) continue; // someone was first — fetch their version and merge
@@ -148,15 +150,18 @@
           cfg.dirty = false;
           break;
         }
-        cfg.at = Date.now();
-        saveCfg();
-        setStatus('idle', { at: cfg.at, error: '' });
-        mediaSync(); // the files the cards refer to, after the cards themselves
+        if (!restart) {
+          cfg.at = Date.now();
+          saveCfg();
+          setStatus('idle', { at: cfg.at, error: '' });
+          mediaSync(); // the files the cards refer to, after the cards themselves
+        }
       } catch (e) {
         setStatus('error', { error: e.kind || 'server' });
       } finally {
         running = null;
       }
+      if (restart) await ensure();
     })();
     return running;
   }
@@ -246,11 +251,21 @@
     if (status.state === 'error') throw new SyncError(status.error);
   }
 
-  async function disable({ deleteRemote = false } = {}) {
-    if (deleteRemote && enabled()) {
+  let ensuring = null;
+  function ensure() {
+    if (enabled()) return syncNow();
+    if (ensuring) return ensuring;
+    ensuring = enable().catch(() => { /* offline or a full server: status is already error, and the timer retries */ })
+      .finally(() => { ensuring = null; });
+    return ensuring;
+  }
+
+  /* Drop the cloud copy and this device's key. The next ensure() starts a new copy. There is no local-only mode. */
+  async function forget() {
+    if (enabled()) {
       const k = await ready();
       const r = await request(`sync/${k.id}`, { method: 'DELETE', headers: { 'X-Sync-Token': k.token } });
-      if (!r.ok) throw new SyncError('server');
+      if (!r.ok && r.status !== 404) throw new SyncError('server');
     }
     cfg = null; keys = null;
     saveCfg();
@@ -361,24 +376,32 @@
   function start() {
     loadCfg();
     A.store.onChange(() => {
-      if (!enabled()) return;
+      if (!enabled()) { ensure(); return; }
       cfg.dirty = true;
       saveCfg();
       schedule(5000);
     });
     document.addEventListener('visibilitychange', () => {
-      if (!enabled()) return;
-      if (document.visibilityState === 'visible') schedule(400);
-      else if (cfg.dirty) syncNow();
+      if (document.visibilityState !== 'visible') {
+        if (enabled() && cfg.dirty) syncNow();
+        return;
+      }
+      if (enabled()) schedule(400);
+      else ensure();
     });
-    setInterval(() => { if (enabled() && document.visibilityState === 'visible') syncNow(); }, 10 * 60 * 1000);
+    setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (enabled()) syncNow();
+      else ensure();
+    }, 10 * 60 * 1000);
     if (enabled()) schedule(1200);
+    else ensure();
   }
 
   const errorText = (e) => A.t('sync.err_' + ({ gone: 'gone', bad_code: 'code', slow: 'slow', network: 'net', offline: 'net', too_large: 'large', no_copy: 'nocopy' }[e?.kind] || 'server'));
 
   A.sync = {
-    start, syncNow, enable, disable, createCode, codeAlive, join, normCode, formatCode, errorText, recoveryKey, KEY_LEN,
+    start, syncNow, ensure, enable, forget, createCode, codeAlive, join, normCode, formatCode, errorText, recoveryKey, KEY_LEN,
     get enabled() { return enabled(); },
     get status() { return status; },
     onStatus: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },

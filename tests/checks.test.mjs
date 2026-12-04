@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { App } from '../src/core/shared.js';
-import { cleanChapter, thinks, aiWord } from '../src/ai/prompts.js';
+import { cleanChapter, thinks, aiWord, forBank } from '../src/ai/prompts.js';
 import { bankable, verified } from '../src/ai/routes.js';
 import { title } from '../src/sources/wiktionary.js';
 
@@ -12,6 +12,19 @@ const chapter = (over = {}) => ({
   title: 'Nouns', intro: 'Nouns have cases.',
   sections: [{ heading: 'Cases', text: 'There are seven cases.', table: null, examples: [], tip: '' }],
   mistakes: [], practice: [], ...over,
+});
+
+test('a card is stored only when the word is in the language being learnt and the translation in the base language', () => {
+  const ta = forBank(aiWord({ term: 'வீடு', tr: 'house', pos: 'noun', gram: 'neuter', forms: 'house', ex: 'This is a house.', ex_tr: 'house', alt: [{ tr: 'home', ctx: 'building' }, { tr: 'дом', ctx: 'дом' }] }, 'ta'), 'ta', 'en');
+  assert.equal(ta.term, 'வீடு');
+  assert.equal(ta.tr, 'house');
+  assert.equal(ta.forms, '');
+  assert.equal(ta.ex, '');
+  assert.equal(ta.ex_tr, '');
+  assert.deepEqual(ta.alt, [{ tr: 'home', ctx: 'building' }]);
+  assert.equal(forBank(aiWord({ term: 'house', tr: 'house', pos: 'noun' }, 'ta'), 'ta', 'en'), null, 'an English word is not a Tamil card');
+  assert.equal(forBank(aiWord({ term: 'дом', tr: 'house', pos: 'noun', ex: 'Это дом.', ex_tr: 'This is a house.' }, 'ru'), 'ru', 'en').ex, 'Это дом.');
+  assert.equal(forBank(aiWord({ term: 'et hus', tr: 'house', pos: 'noun', gram: 'neuter', ex: 'Vi bor i et hus.', ex_tr: 'We live in a house.' }, 'nb'), 'nb', 'en').ex, 'Vi bor i et hus.');
 });
 
 test('the model’s thinking is told from ordinary sentences, English examples among them', () => {

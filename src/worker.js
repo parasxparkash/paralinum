@@ -45,6 +45,7 @@ const POST = {
   ask: api.ask,
   report: api.report,
   gloss: api.gloss,
+  equiv: api.equivalents,
   check: api.check,
   wikt: api.wikt,
   images: images.search,

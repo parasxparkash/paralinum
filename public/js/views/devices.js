@@ -155,36 +155,18 @@ ${location.origin}
       const st = A.sync.status;
       const on = A.sync.enabled;
       let line;
-      if (!on) line = t('sync.off');
-      else if (st.state === 'syncing') line = t('sync.on') + ' · …';
+      if (st.state === 'syncing') line = t('sync.on') + ' · …';
       else if (st.state === 'error') line = t('sync.error');
+      else if (!on) line = t('sync.never');
       else line = t('sync.on') + ' · ' + (st.at ? t('sync.last', { time: ago(st.at) }) : t('sync.never'));
       A.put(el,
         h('h2', null, t('sync.title')),
-        h('p', { class: 'sync-line' + (on ? ' on' : '') + (st.state === 'error' ? ' bad' : '') }, h('i', { class: 'sync-dot' }), line),
-        on
-          ? h('div', { class: 'row gap wrap' },
-            h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => offer('link') }, icon('plus', 16), t('sync.add')),
-            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => A.sync.syncNow() }, icon('refresh', 16), t('sync.now')),
-            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: showKey }, icon('check', 16), t('sync.key')),
-            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => offer('transfer') }, icon('upload', 16), t('sync.transfer')))
-          : h('div', { class: 'row gap wrap' },
-            h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => offer('link') }, icon('refresh', 16), t('sync.link')),
-            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: enterCode }, icon('edit', 16), t('sync.enter')),
-            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => offer('transfer') }, icon('upload', 16), t('sync.transfer'))),
-        on ? h('div', { class: 'row gap wrap sync-danger' },
-          h('button', {
-            class: 'link-btn small', type: 'button',
-            onclick: async () => { if (await A.confirm(t('sync.unlink_q'), { ok: t('sync.unlink') })) { await A.sync.disable(); draw(); } },
-          }, t('sync.unlink')),
-          h('button', {
-            class: 'link-btn small danger', type: 'button',
-            onclick: async () => {
-              if (!(await A.confirm(t('sync.delete_q'), { ok: t('sync.delete'), danger: true }))) return;
-              try { await A.sync.disable({ deleteRemote: true }); A.toast(t('sync.deleted')); } catch (e) { A.toast(A.sync.errorText(e), 'error'); }
-              draw();
-            },
-          }, t('sync.delete'))) : null,
+        h('p', { class: 'sync-line on' + (st.state === 'error' ? ' bad' : '') }, h('i', { class: 'sync-dot' }), line),
+        h('div', { class: 'row gap wrap' },
+          h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => offer('link') }, icon('plus', 16), t('sync.add')),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: enterCode }, icon('edit', 16), t('sync.enter')),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => A.sync.ensure() }, icon('refresh', 16), t('sync.now')),
+          on ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: showKey }, icon('check', 16), t('sync.key')) : null),
         h('a', { class: 'link-btn small', href: '#/about' }, icon('info', 14), t('sync.how')));
     };
     draw();

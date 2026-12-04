@@ -12,7 +12,6 @@
     ['limits', 'flame'],
     ['ip', 'info'],
     ['sync', 'refresh'],
-    ['transfer', 'upload'],
     ['wipe', 'trash'],
     ['offline', 'download'],
     ['codes', 'check'],

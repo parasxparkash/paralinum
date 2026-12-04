@@ -6,11 +6,12 @@
 
   const NAV = [
     { id: 'home', href: '#/', icon: 'cards', label: 'nav.cards' },
+    { id: 'words', href: '#/words', icon: 'words', label: 'nav.words' },
     { id: 'dict', href: '#/dict', icon: 'book', label: 'nav.dict' },
     { id: 'read', href: '#/read', icon: 'read', label: 'nav.read' },
     { id: 'grammar', href: '#/grammar', icon: 'grammar', label: 'nav.grammar' },
   ];
-  const SECTION = { home: 'home', deck: 'home', study: 'home', dict: 'dict', grammar: 'grammar', settings: 'settings', about: 'settings', read: 'read', stats: 'home', insights: 'home', s: 'home', look: 'settings', lib: 'home' };
+  const SECTION = { home: 'home', deck: 'home', study: 'home', words: 'words', dict: 'dict', grammar: 'grammar', settings: 'settings', about: 'settings', read: 'read', stats: 'home', insights: 'home', s: 'home', look: 'settings', lib: 'home' };
   const OPEN_BEFORE_SETUP = ['link', 'about', 's', 'look', 'lib']; // available before the first-run setup
 
   let current = null;

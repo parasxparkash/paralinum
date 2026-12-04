@@ -8,10 +8,11 @@
    Run it again on another day to go on; groups already in the bank cost nothing.
 
      npm run warm                         the default plan (first decks for popular pairs, then all topics)
-     npm run warm -- --pairs nb:en,nb:uk --topics greetings,core --levels A1,A2
+     npm run warm -- --pairs de:en,ja:en --topics greetings,core --levels A1,A2
      npm run warm -- --dry                print the plan and stop
 
    A pair is target:native, as in the app (nb:en = an English speaker learning Norwegian). */
+import '../public/js/langs.js';
 import '../public/js/topics.js';
 
 const arg = (name, def) => {
@@ -25,21 +26,16 @@ const MAX = Number(arg('max', 25)); // AI generations in one run (the bank ones 
 const ALL = App.topics.list.map((t) => t.id);
 const FIRST = ['greetings', 'core', 'numbers']; // what the setup picks for a newcomer
 
-// the decks a newcomer gets first, for the pairs launch posts are most likely to bring, then every topic
-// for the pairs the site is built around
-const POPULAR = [
-  'nb:en', 'nb:ru', 'nb:uk', 'en:ru', 'en:uk', 'de:ru', 'de:uk', 'pl:uk', 'es:ru',
-  'es:en', 'fr:en', 'de:en', 'it:en', 'ja:en', 'ko:en', 'zh:en', 'pt:en', 'sv:en', 'nl:en', 'pl:en', 'ru:en',
-];
-const CORE = ['nb:en', 'nb:ru', 'nb:uk', 'en:ru', 'en:uk', 'es:en', 'de:en', 'fr:en'];
+// the languages the setup offers, English on the back — the same list the cron fills (src/ai/warm.js)
+const PAIRS = App.langs.learn.map((code) => `${code}:en`);
 
 let plan = [];
 if (process.argv.includes('--pairs') || process.argv.includes('--topics')) {
   const topics = list(arg('topics', FIRST.join(',')));
   for (const pair of list(arg('pairs', 'nb:en'))) for (const level of list(arg('levels', 'A1'))) for (const topic of topics) plan.push({ pair, topic, level });
 } else {
-  for (const level of ['A1', 'A2']) for (const pair of POPULAR) for (const topic of FIRST) plan.push({ pair, topic, level });
-  for (const pair of CORE) for (const topic of ALL) plan.push({ pair, topic, level: 'A1' });
+  for (const level of ['A1', 'A2']) for (const pair of PAIRS) for (const topic of FIRST) plan.push({ pair, topic, level });
+  for (const pair of PAIRS) for (const topic of ALL) plan.push({ pair, topic, level: 'A1' });
 }
 plan = plan.filter((p, i) => plan.findIndex((q) => q.pair === p.pair && q.topic === p.topic && q.level === p.level) === i);
 

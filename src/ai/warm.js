@@ -1,27 +1,23 @@
 /* A base of ready decks: every 15 minutes, while nobody is using the AI, the cron fills one more group of the shared
-   word bank (target language, native language, topic, level) with up to 30 words. A newcomer's first decks then come from
-   the bank at once, with no wait and no AI call, even when many arrive together. The plan below goes from the decks
-   used most to the rarer ones and ends when every group has its words.
+   word bank (the language a person chose to learn, English on the back, topic, level) with up to 30 words. A newcomer's
+   first decks then come from the bank at once, with no wait and no AI call, even when many arrive together. People only
+   choose the language they learn; English is the base language, so the plan is those languages and no other. It goes
+   from the first decks to the rarer ones and ends when every group has its words.
    It never competes with visitors: it skips a turn when anyone made an AI request since the last one, or once
    40% of the site's daily budget is used, and it makes at most WARM_PER_DAY generations a day (24 by default).
    That cap matters most: Groq's free plan allows each model 200,000 tokens in any 24 hours, about 100–150 AI
    answers a day for the whole site, and one list of words takes 5,000–7,000. It goes through the same code and
    the same limits as a visitor's request (api.words), under its own key. */
 import { words } from './routes.js';
+import { App } from '../core/shared.js';
 import { limitsOf } from '../core/limits.js';
 import { peek, bump } from '../core/db.js';
 import { today } from '../core/util.js';
 
 const FIRST = ['greetings', 'core', 'numbers']; // what the setup picks for every newcomer
 const LEVELS = ['A1', 'A2', 'B1'];
-// the pairs the site is built around: Norwegian for the people who move to Norway, English and the big languages
-export const CORE = [
-  'nb:en', 'nb:uk', 'nb:ru', 'nb:ar', 'nb:pl', 'nb:so', 'nb:ti', 'nb:prs', 'nb:es', 'nb:de',
-  'en:ru', 'en:uk', 'en:es', 'en:zh', 'en:ar', 'en:pt', 'en:pl', 'en:tr', 'en:de', 'en:fr',
-  'es:en', 'de:en', 'fr:en', 'it:en', 'ja:en', 'ko:en', 'zh:en', 'pt:en', 'de:ru', 'de:uk', 'pl:uk', 'es:ru',
-];
-const TARGETS = ['en', 'nb', 'es', 'de', 'fr', 'it', 'pt', 'ja', 'ko', 'zh', 'pl', 'sv', 'nl', 'tr', 'ru', 'uk', 'ar'];
-const NATIVES = ['en', 'ru', 'uk', 'es', 'de', 'fr', 'pt', 'zh', 'ar', 'pl', 'tr', 'it'];
+// the languages the setup offers, with English on the back (public/js/langs.js `learn`; the app stores no other base)
+export const CORE = App.langs.learn.map((code) => `${code}:en`);
 export const PER_DAY = 24; // generations a day, unless WARM_PER_DAY says otherwise
 export const READY = 20; // words a group needs before the bank serves it (the app asks for 20 at a time)
 const N = 30; // words one generation asks for
@@ -36,12 +32,9 @@ export function plan(topics) {
     out.push({ target, native, topic, level, grp });
   };
   const ALL = topics.map((x) => x.id);
-  const pairs = TARGETS.flatMap((t) => NATIVES.map((n) => `${t}:${n}`));
   for (const p of CORE) for (const t of FIRST) add(p, t, 'A1');
   for (const p of CORE) for (const t of ALL) add(p, t, 'A1');
-  for (const p of pairs) for (const t of FIRST) add(p, t, 'A1');
   for (const p of CORE) for (const t of FIRST) for (const l of LEVELS.slice(1)) add(p, t, l);
-  for (const p of pairs) for (const t of FIRST) add(p, t, 'A2');
   for (const p of CORE) for (const t of ALL) add(p, t, 'A2');
   for (const p of CORE) for (const t of ALL) add(p, t, 'B1');
   return out;

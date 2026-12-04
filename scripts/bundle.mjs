@@ -33,6 +33,7 @@ export const APP_SCRIPTS = [
   'js/views/deck.js',
   'js/views/study.js',
   'js/views/dict.js',
+  'js/views/words.js',
   'js/views/grammar.js',
   'js/views/settings.js',
   'js/views/onboarding.js',

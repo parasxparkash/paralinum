@@ -1,4 +1,5 @@
-/* Storage: everything lives in this browser — in IndexedDB where there is one, otherwise in localStorage.
+/* Working copy: IndexedDB where the browser has it, otherwise localStorage. Every change is synced
+   to the encrypted copy on the server (js/sync.js); there is no local-only mode.
    Spaced repetition uses FSRS-4.5 (stability and difficulty per card); `box` 0..7 is derived from stability for display.
    For sync every deck and card has a modification time (u), and deletions are remembered
    as tombstones (del) — so devices merge their data without a server acting as referee. */

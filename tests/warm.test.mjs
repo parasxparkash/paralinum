@@ -11,15 +11,16 @@ const list = plan(App.topics.list);
 test('the plan: real languages and topics, no group twice, the first decks of the main pairs first', () => {
   const codes = new Set(App.langs.list.map((l) => l.code));
   const topics = new Set(App.topics.list.map((t) => t.id));
-  assert.ok(list.length > 1500);
+  assert.ok(list.length > 500);
   assert.equal(new Set(list.map((g) => g.grp)).size, list.length);
   for (const g of list) {
-    assert.ok(codes.has(g.target) && codes.has(g.native) && g.target !== g.native, g.grp);
+    assert.ok(codes.has(g.target) && g.native === 'en' && g.target !== g.native, g.grp);
+    assert.ok(App.langs.learn.includes(g.target), g.grp);
     assert.ok(topics.has(g.topic), g.grp);
     assert.equal(g.grp, `${g.target}:${g.native}:${g.topic}:${g.level}`);
   }
-  // what every newcomer gets, for the pairs the site is built around
-  assert.deepEqual(list.slice(0, 3).map((g) => g.grp), ['nb:en:greetings:A1', 'nb:en:core:A1', 'nb:en:numbers:A1']);
+  // what every newcomer gets, for the languages the setup offers, English on the back
+  assert.deepEqual(list.slice(0, 3).map((g) => g.grp), CORE.slice(0, 1).flatMap((p) => ['greetings', 'core', 'numbers'].map((t) => `${p}:${t}:A1`)));
   assert.equal(list.slice(0, CORE.length * 3).filter((g) => g.level === 'A1' && ['greetings', 'core', 'numbers'].includes(g.topic)).length, CORE.length * 3);
 });
 
