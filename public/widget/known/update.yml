@@ -1,6 +1,7 @@
 # Copy to .github/workflows/known-words.yml in the GitHub Pages repository.
-# Repository variable WORDS_URL must be a public JSON address. The browser on
-# github.io never calls it: this job downloads the file and commits known.json.
+# Repository variable WORDS_URL is the public word list:
+# https://paralinum.com/api/stats/<account id>/words
+# The browser on github.io never calls it: this job downloads the file and commits known.json.
 name: Update known words
 
 on:

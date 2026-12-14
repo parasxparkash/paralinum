@@ -11,8 +11,8 @@
   <!-- Copy this folder to the GitHub Pages repository.
        known.js only reads known.json next to it.
        The workflow in update.yml downloads that file: set the repository variable WORDS_URL
-       to a public address that returns {"languages":[{"code":"en","name":"English","words":["apple"]}]}.
-       Download that file from the Words page in Paralinum, then put it where WORDS_URL points. -->
+       to https://paralinum.com/api/stats/<account id>/words
+       (Settings → Words learned). It returns {"languages":[{"code":"en","name":"English","words":["apple"]}]}. -->
   <main id="known" class="known"></main>
 </body>
 </html>

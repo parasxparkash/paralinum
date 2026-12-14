@@ -1,0 +1,6 @@
+{
+  "languages": [
+    { "code": "en", "name": "English", "words": ["apple", "book"] },
+    { "code": "de", "name": "German", "words": ["Apfel", "Buch"] }
+  ]
+}

@@ -1,6 +1,8 @@
-/* Public counts of words learned per language, as JSON.
-   GET /api/stats/<id> is what a GitHub portfolio fetches. The counts are read from the account
-   at that moment, and only the first read of a day does that: later reads that day get the same JSON. */
+/* Public words learned per language, as JSON.
+   GET /api/stats/<id> is the counts. GET /api/stats/<id>/words is the list a GitHub portfolio
+   downloads (repository variable WORDS_URL). Both are read from the account at that moment,
+   and only the first read of a day does that: later reads that day get the same JSON.
+   The counts address leaves the words out. The words address is public to anyone who has it. */
 import { App } from '../core/shared.js';
 import { HttpError, json, norm, today, isCode } from '../core/util.js';
 
@@ -32,13 +34,24 @@ export function languagesFrom(data) {
     }
   }
   return [...bags.entries()]
-    .map(([code, set]) => ({ code, name: App.langs.name(code), n: set.size }))
+    .map(([code, set]) => ({
+      code,
+      name: App.langs.name(code),
+      n: set.size,
+      words: [...set].sort((a, b) => a.localeCompare(b)),
+    }))
     .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
     .slice(0, 24);
 }
 
-function publish(id, languages) {
-  return json({ id, languages }, 200, {
+const countsOf = (languages) => (languages || []).map(({ code, name, n }) => ({ code, name, n }));
+const wordsOf = (languages) => (languages || []).map(({ code, name, words }) => ({
+  code, name, words: Array.isArray(words) ? words : [],
+}));
+const hasWords = (rows) => Array.isArray(rows) && rows.every((row) => Array.isArray(row?.words));
+
+function publish(id, languages, kind) {
+  return json({ id, languages: kind === 'words' ? wordsOf(languages) : countsOf(languages) }, 200, {
     'Access-Control-Allow-Origin': '*',
     'Cache-Control': 'public, max-age=300',
   });
@@ -51,13 +64,14 @@ function savedOf(text) {
   } catch { return {}; }
 }
 
-async function live(env, uid) {
+async function live(env, uid, kind) {
   const account = await env.DB.prepare('SELECT id FROM accounts WHERE id = ?').bind(uid).first();
   if (!account) throw new HttpError(404, 'gone');
   const row = await env.DB.prepare('SELECT d FROM statcards WHERE id = ?').bind(uid).first();
   const saved = savedOf(row?.d);
   const day = today();
-  if (saved.day === day && Array.isArray(saved.languages)) return publish(uid, saved.languages);
+  const fresh = saved.day === day && Array.isArray(saved.languages) && (kind !== 'words' || hasWords(saved.languages));
+  if (fresh) return publish(uid, saved.languages, kind);
   const dataRow = await env.DB.prepare('SELECT d FROM account_data WHERE uid = ?').bind(uid).first();
   let data = {};
   try { data = dataRow ? JSON.parse(dataRow.d) : {}; } catch { data = {}; }
@@ -65,16 +79,24 @@ async function live(env, uid) {
   await env.DB.prepare(
     'INSERT INTO statcards (id, auth, d, t) VALUES (?1, ?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET d = ?2, t = ?3',
   ).bind(uid, JSON.stringify({ day, languages }), Date.now()).run();
-  return publish(uid, languages);
+  return publish(uid, languages, kind);
 }
 
-export async function statsGet(env, id) {
-  if (isCode(id, 10)) return live(env, id);
+async function read(env, id, kind) {
+  if (isCode(id, 10)) return live(env, id, kind);
   if (!isCode(id, 8)) throw new HttpError(404, 'gone');
   const row = await env.DB.prepare('SELECT auth, d FROM statcards WHERE id = ?').bind(id).first();
   if (!row) throw new HttpError(404, 'gone');
   const saved = savedOf(row.d);
   // an older address that stored a snapshot, or one tied to an account before the account id was the address
-  if (!isCode(row.auth, 10)) return publish(id, Array.isArray(saved.languages) ? saved.languages : []);
-  return live(env, row.auth);
+  if (!isCode(row.auth, 10)) return publish(id, Array.isArray(saved.languages) ? saved.languages : [], kind);
+  return live(env, row.auth, kind);
+}
+
+export function statsGet(env, id) {
+  return read(env, id, 'counts');
+}
+
+export function wordsGet(env, id) {
+  return read(env, id, 'words');
 }

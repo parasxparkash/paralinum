@@ -456,12 +456,21 @@ test('a public stats address reads the account when asked, once a day', async ()
     { code: 'de', name: 'Deutsch', n: 2 },
     { code: 'en', name: 'English', n: 1 },
   ]);
+  r = await call('stats/' + created.id + '/words');
+  assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  const listed = await r.json();
+  assert.deepEqual(listed.languages, [
+    { code: 'de', name: 'Deutsch', words: ['buch', 'haus'] },
+    { code: 'en', name: 'English', words: ['aloof'] },
+  ]);
 
   snap.words.learned.push('en:book');
   r = await call('account', { method: 'PUT', body: { v: 1, d: snap }, headers: auth });
   assert.equal(r.status, 200);
   r = await call('stats/' + created.id);
   assert.deepEqual(await r.json(), first);
+  r = await call('stats/' + created.id + '/words');
+  assert.deepEqual(await r.json(), listed);
 });
 
 // Keep this test last: in Wrangler's local runtime, a request whose body the Worker leaves unread (as it must

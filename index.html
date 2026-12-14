@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Words you know</title>
+  <link rel="stylesheet" href="known.css">
+  <script src="known.js" defer></script>
+</head>
+<body>
+  <!-- known.js only reads known.json next to this file.
+       .github/workflows/known-words.yml downloads it once a day.
+       Repository variable WORDS_URL is https://paralinum.com/api/stats/<account id>/words
+       (Settings → Words learned). -->
+  <main id="known" class="known"></main>
+</body>
+</html>

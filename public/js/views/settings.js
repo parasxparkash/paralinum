@@ -101,16 +101,18 @@
       h('p', { class: 'small muted safe-note' }, icon('info', 14), t('mcp.private')));
   }
 
-  /* Counts per language. The public address is the account id, so GitHub can fetch it with no extra step. */
+  /* Counts and the word list. Both addresses are the account id, so GitHub can fetch them with no extra step. */
   function learnedCard() {
     const rows = A.store.learnedByLang().map((r) => ({ ...r, name: A.langs.name(r.code) }));
     const max = Math.max(1, ...rows.map((r) => r.n));
     const total = rows.reduce((n, r) => n + r.n, 0);
     const link = A.account.id() ? `${location.origin}/api/stats/${A.account.id()}` : '';
-    const copy = link
-      ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, icon('copy', 16), t('set.stat_copy'))
-      : null;
-    copy?.addEventListener('click', () => navigator.clipboard?.writeText(link).then(() => A.toast(t('set.stat_copied'), 'ok')));
+    const wordsLink = link ? `${link}/words` : '';
+    const copyBtn = (value, label, done) => {
+      const b = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, icon('copy', 16), label);
+      b.addEventListener('click', () => navigator.clipboard?.writeText(value).then(() => A.toast(done, 'ok')));
+      return b;
+    };
     return h('section', { class: 'set-card', id: 'learned-card' },
       h('h2', null, t('set.learned')),
       h('p', { class: 'muted small' }, rows.length ? A.tn('set.learned_total', total) : t('set.learned_empty')),
@@ -119,9 +121,12 @@
         h('span', { class: 'lang-stat-n' }, String(r.n)),
         h('span', { class: 'lang-stat-bar' }, h('i', { style: `width:${Math.max(4, Math.round((r.n / max) * 100))}%` }))))) : null,
       h('p', { class: 'muted small' }, t('set.learned_hint')),
+      link ? h('p', { class: 'muted small' }, t('set.words_hint')) : null,
+      wordsLink ? h('input', { class: 'input stat-md', readonly: true, value: wordsLink, 'aria-label': t('set.words_copy'), onfocus: (e) => e.target.select() }) : null,
+      wordsLink ? copyBtn(wordsLink, t('set.words_copy'), t('set.words_copied')) : null,
       link ? h('p', { class: 'muted small' }, t('set.stat_hint')) : null,
       link ? h('input', { class: 'input stat-md', readonly: true, value: link, 'aria-label': t('set.stat_copy'), onfocus: (e) => e.target.select() }) : null,
-      copy);
+      link ? copyBtn(link, t('set.stat_copy'), t('set.stat_copied')) : null);
   }
 
   A.views.settings = {

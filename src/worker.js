@@ -86,6 +86,7 @@ async function route(request, env, url, ctx) {
       if (m === 'DELETE' && id) return await library.remove(request, env, id);
     }
     if (name === 'stats') {
+      if (m === 'GET' && id && sub === 'words') return await statcard.wordsGet(env, id);
       if (m === 'GET' && id && !sub) return await statcard.statsGet(env, id);
     }
     if (name === 'auth') {
