@@ -1,6 +1,1 @@
-{
-  "languages": [
-    { "code": "en", "name": "English", "words": ["apple", "book"] },
-    { "code": "de", "name": "German", "words": ["Apfel", "Buch"] }
-  ]
-}
+{"id":"ARBNH7PA8A","languages":[{"code":"de","name":"Deutsch","n":12}]}
