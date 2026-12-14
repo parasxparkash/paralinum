@@ -27,7 +27,7 @@
 
   const defaultSettings = () => ({
     native: 'en', target: 'de', ui: '', theme: 'auto', direction: 'forward',
-    newPerDay: 15, sessionSize: 20, batch: 20, level: 'A1',
+    newPerDay: 15, sessionSize: 20, batch: 60, level: 'A1',
     autoSpeak: false, studyMode: 'flip', goal: 20,
     alsoLangs: false, // on the back of a flipped card, the same word in the other languages being learnt
     trLang: 'en', // show a card's translation in this language when it is one you are learning; English otherwise

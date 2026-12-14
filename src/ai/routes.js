@@ -7,6 +7,7 @@ import { cacheGet, cacheSet, cacheForget, cacheOf, bump, peek } from '../core/db
 import { takeAI, aiLeft, takeSimple, NET_OF_WHO } from '../core/limits.js';
 import { HttpError, json, readJSON, str, arr, int, sha256, norm, today } from '../core/util.js';
 import * as P from './prompts.js';
+import { remember, recall, cardFromEntry, relatedTerms } from './pool.js';
 import * as W from '../sources/wiktionary.js';
 import * as D from '../sources/dicts.js';
 import * as L from '../sources/lexicon.js';
@@ -79,10 +80,40 @@ async function generate(env, key, cacheKey, { fresh, prompt, clean, keep = () =>
 }
 
 /* ---------- words for a deck: the word bank first, then the AI ---------- */
+const WAVE = 30; // words one model call can hold (the prompt's token cap)
+const WIDE_MAX = 90; // three such calls, the most one tap asks for
+
+/* One tap from the app (`wide`) runs several model calls at once, each for a full list, and keeps every word.
+   The background fill of the bank (warm.js) stays one call. A later wave that the day's limit refuses is skipped;
+   the words already made are still returned. */
+async function askWaves(env, key, waves, make) {
+  const quotas = [];
+  for (let i = 0; i < waves; i++) {
+    try { quotas.push(await takeAI(env, key)); }
+    catch (e) {
+      if (i > 0 && e instanceof HttpError && ['quota', 'budget', 'slow_down'].includes(e.code)) break;
+      throw e;
+    }
+  }
+  let failed = null;
+  const raws = await Promise.all(quotas.map(async (q, band) => {
+    try { return await groq(env, make(band)); }
+    catch (e) {
+      await q.refund();
+      quotas[band] = null;
+      failed = failed || e;
+      return null;
+    }
+  }));
+  if (!raws.some(Boolean)) throw failed || new HttpError(502, 'bad_ai');
+  return { raws: raws.filter(Boolean), quota: quotas.filter(Boolean).at(-1), quotas };
+}
+
 export async function words(request, env, key) {
   const b = await readJSON(request, 60000);
   const { target, native } = pairOf(b);
-  const n = int(b.n, 5, 30, 20);
+  const wide = b.wide === true;
+  const n = int(b.n, 5, wide ? WIDE_MAX : 30, 20);
   const { tp, custom, level, grp, phrases } = await groupOf(b, target, native);
 
   const have = new Set(arr(b.have, 3000).map((x) => norm(str(x, 80))).filter(Boolean));
@@ -110,38 +141,47 @@ export async function words(request, env, key) {
   if (avail.length >= n) {
     const out = avail.slice(0, n);
     await saveChecked(env, grp, await checkWords(env, target, out, native));
+    await remember(env, target, native, out);
     return json({ words: out, source: 'bank' }, 200, quotaHeaders(null));
   }
 
-  const quota = await takeAI(env, key);
+  const waves = wide ? Math.max(2, Math.ceil(n / WAVE)) : 1;
+  const ask = wide ? WAVE : n;
+  let quotas = [];
   try {
     const avoid = [...new Set([...bank.map((r) => r.norm), ...[...have].filter(wordLike)])].slice(-220);
-    const raw = await groq(env, phrases
-      ? P.phrasesPrompt({ target, native, topic: custom, level, n, avoid })
-      : P.wordsPrompt({ target, native, topic: tp ? tp.en : custom, hint: tp?.hint, only: tp?.pos, level, n, avoid }));
+    const made = await askWaves(env, key, waves, (band) => (phrases
+      ? P.phrasesPrompt({ target, native, topic: custom, level, n: ask, avoid, band: wide ? band : undefined })
+      : P.wordsPrompt({ target, native, topic: tp ? tp.en : custom, hint: tp?.hint, only: tp?.pos, level, n: ask, avoid, band: wide ? band : undefined })));
+    quotas = made.quotas;
     const seen = new Set([...have, ...bank.map((r) => r.norm)]);
     const fresh = [];
-    for (const w of arr(raw.words, 40).map((x) => P.forBank(P.aiWord(x, target), target, native)).filter(Boolean)) {
-      const k = norm(w.term);
-      // a word of another language than the one being learnt is dropped
-      if (!k || seen.has(k) || !fits(w) || !App.langs.fits(w.term, target)) continue;
-      seen.add(k);
-      fresh.push({ k, w });
+    for (const raw of made.raws) {
+      for (const w of arr(raw.words, 40).map((x) => P.forBank(P.aiWord(x, target), target, native)).filter(Boolean)) {
+        const k = norm(w.term);
+        // a word of another language than the one being learnt is dropped
+        if (!k || seen.has(k) || !fits(w) || !App.langs.fits(w.term, target)) continue;
+        seen.add(k);
+        fresh.push({ k, w });
+      }
     }
     // the new words (they go into the bank already checked) and the bank words served with them
     const served = avail.slice(0, n);
     const checked = await checkWords(env, target, [...fresh.map((f) => f.w), ...served], native);
     await saveChecked(env, grp, checked.filter((w) => served.includes(w)));
-    // into the bank in one statement (up to 30 rows × 3 parameters ≤ 100 D1 parameters)
-    const shared = bankable(fresh.map((f) => f.w), n) ? fresh : [];
+    // into the bank in one statement (up to 30 rows × 3 parameters ≤ 100 D1 parameters).
+    // half of what the calls asked for: a cut-off answer (one list that stopped early) is not shared
+    const shared = bankable(fresh.map((f) => f.w), ask * made.raws.length) ? fresh : [];
     for (let i = 0; i < shared.length; i += 30) {
       const part = shared.slice(i, i + 30);
       await env.DB.prepare(`INSERT OR IGNORE INTO words (grp, norm, data) VALUES ${part.map(() => '(?, ?, ?)').join(', ')}`)
         .bind(...part.flatMap(({ k, w }) => [grp, k, JSON.stringify(w)])).run();
     }
-    return json({ words: [...avail, ...fresh.map((f) => f.w)].slice(0, n), source: 'ai' }, 200, quotaHeaders(quota));
+    const out = [...avail, ...fresh.map((f) => f.w)].slice(0, n);
+    await remember(env, target, native, out);
+    return json({ words: out, source: 'ai' }, 200, quotaHeaders(made.quota));
   } catch (e) {
-    await quota.refund();
+    await Promise.all(quotas.filter(Boolean).map((q) => q.refund()));
     throw e;
   }
 }
@@ -293,15 +333,21 @@ async function topicGroups(b, target, native) {
   const h = await h32(norm(str(b.topic, 80)));
   return [`${target}:${native}:c:${h}:`, `${target}:${native}:p:${h}:`];
 }
-export async function fill(request, env, key) {
+export async function fill(request, env, key, ctx) {
   const b = await readJSON(request, 4000);
   const { target, native } = pairOf(b);
   const term = str(b.term, 80), tr = str(b.tr, 120);
   if (!term && !tr) throw new HttpError(400, 'empty');
+  const known = await recall(env, target, native, term, tr);
+  if (known) return json(known, 200, quotaHeaders(null));
+  const level = LEVELS.includes(b.level) ? b.level : 'A1';
   const quota = await takeAI(env, key);
   try {
-    const w = P.aiWord(await groq(env, P.fillPrompt({ target, native, level: LEVELS.includes(b.level) ? b.level : 'A1', term, tr, topic: deckTopic(b) })), target);
+    const w = P.aiWord(await groq(env, P.fillPrompt({ target, native, level, term, tr, topic: deckTopic(b) })), target);
     await checkWords(env, target, [w], native);
+    await remember(env, target, native, [w]);
+    // the one word is answered now; the words around it are fetched for the dictionary and the next cards
+    if (ctx && w.term) ctx.waitUntil(expandRelated(env, key, target, native, { found: true, lemma: w.term }, level));
     return json(w, 200, quotaHeaders(quota));
   } catch (e) {
     await quota.refund();
@@ -323,8 +369,8 @@ export async function fillMany(request, env, key) {
   const topic = deckTopic(b);
   const out = new Array(items.length).fill(null);
   const keys = await Promise.all(items.map((w) => fillKey(target, native, w, topic)));
-  // 1. filled before
-  await Promise.all(keys.map(async (k, i) => { out[i] = (await cacheGet(env.DB, k)) || null; }));
+  // 1. filled before, or the same word already fetched for a deck, the dictionary or another card
+  await Promise.all(keys.map(async (k, i) => { out[i] = (await cacheGet(env.DB, k)) || (await recall(env, target, native, items[i].term, items[i].tr)) || null; }));
   // 2. the shared bank, for a word with no example of its own (the bank's example would not be the card's)
   const ask = items.map((w, i) => i).filter((i) => !out[i]);
   const bankable = ask.filter((i) => items[i].term && !items[i].ex);
@@ -361,6 +407,7 @@ export async function fillMany(request, env, key) {
     if (!made.length) throw new HttpError(502, 'parse');
     await checkWords(env, target, made.map(([, w]) => w), native);
     await Promise.all(made.map(([i, w]) => cacheSet(env.DB, keys[i], w)));
+    await remember(env, target, native, made.map(([, w]) => w));
     return json({ words: out }, 200, quotaHeaders(quota));
   } catch (e) {
     await quota.refund();
@@ -369,23 +416,92 @@ export async function fillMany(request, env, key) {
 }
 
 /* ---------- dictionary entry (grounded in ordbokene.no for Norwegian, in Wiktionary for other languages) ---------- */
-export async function lookup(request, env, key) {
+export async function lookup(request, env, key, ctx) {
   const b = await readJSON(request, 4000);
   const { target, native } = pairOf(b);
   const q = str(b.q, 60);
   if (!q) throw new HttpError(400, 'empty');
   const cacheKey = await KEYS.lookup(target, native, b);
+  const known = await recall(env, target, native, q);
   // a note or origin written in the language being learnt instead of the learner's: asked for once more, and if it
   // comes so again, left out (in an entry saved before this check too)
-  return generate(env, key, cacheKey, {
+  const res = await generate(env, key, cacheKey, {
     fresh: !!b.fresh,
-    prompt: async () => ({ ...P.lookupPrompt({ target, native, q, ...(await groundFor(env, target, q)) }) }),
+    prompt: async () => ({ ...P.lookupPrompt({ target, native, q, ...(await groundFor(env, target, q, known)) }) }),
     clean: P.cleanEntry,
     checked: (e) => realWords(env, target, e),
     keep: (e) => e.found !== false,
     retry: (e) => !P.isNative(e, native, target),
-    served: (e) => P.inNative(e, native, target),
+    served: (e) => {
+      const out = P.inNative(e, native, target);
+      const card = cardFromEntry(out);
+      if (card) remember(env, target, native, [card]).catch(() => {});
+      return out;
+    },
   });
+  // the entry is returned at once; the words around it are fetched in the same visit for every page
+  if (ctx) {
+    const copy = res.clone();
+    ctx.waitUntil(copy.json().then((e) => expandRelated(env, key, target, native, e, LEVELS.includes(b.level) ? b.level : 'A1')).catch(() => {}));
+  }
+  return res;
+}
+
+/* The shared bank group for words fetched beside another word, not for one topic. fillMany reads every group of the
+   language pair, so a card filled in later finds them here. */
+const poolGroup = (target, native) => `${target}:${native}:pool:A1`;
+
+/* One more AI call: cards and short dictionary entries for the words around this one. Counts as its own generation.
+   A limit refuses it quietly — the word the person asked for is already on its way. */
+async function expandRelated(env, key, target, native, entry, level = 'A1') {
+  const seed = entry?.lemma || entry?.term || '';
+  const terms = relatedTerms(entry);
+  if (!seed && !terms.length) return;
+  const missing = [];
+  for (const term of (terms.length ? terms : [seed])) {
+    const ck = await KEYS.lookup(target, native, { q: term });
+    if (await cacheGet(env.DB, ck)) continue;
+    if (await recall(env, target, native, term)) continue;
+    missing.push(term);
+  }
+  if (!missing.length) return;
+  let quota;
+  try { quota = await takeAI(env, key); }
+  catch { return; }
+  try {
+    const raw = await groq(env, P.relatedPrompt({ target, native, seed, terms: missing, level }));
+    const cards = [];
+    for (const w of arr(raw?.words, 16).map((x) => P.forBank(P.aiWord(x, target), target, native)).filter(Boolean)) {
+      if (!App.langs.fits(w.term, target)) continue;
+      cards.push(w);
+    }
+    await checkWords(env, target, cards, native);
+    await remember(env, target, native, cards);
+    const grp = poolGroup(target, native);
+    for (let i = 0; i < cards.length; i += 30) {
+      const part = cards.slice(i, i + 30);
+      await env.DB.prepare(`INSERT OR IGNORE INTO words (grp, norm, data) VALUES ${part.map(() => '(?, ?, ?)').join(', ')}`)
+        .bind(...part.flatMap((w) => [grp, norm(w.term), JSON.stringify(w)])).run();
+    }
+    const byLemma = new Map();
+    for (const rawEntry of arr(raw?.entries, 16)) {
+      const e = P.cleanEntry(rawEntry);
+      if (!e || e.found === false || !e.lemma) continue;
+      byLemma.set(norm(e.lemma), e);
+    }
+    for (const e of byLemma.values()) {
+      const ck = await KEYS.lookup(target, native, { q: e.lemma });
+      if (await cacheGet(env.DB, ck)) continue;
+      const ready = P.inNative(await realWords(env, target, e), native, target);
+      if (ready?.found === false) continue;
+      await cacheSet(env.DB, ck, ready);
+      const card = cardFromEntry(ready);
+      if (card) await remember(env, target, native, [card]);
+    }
+  } catch (e) {
+    await quota.refund();
+    console.log('related failed:', e.message);
+  }
 }
 
 /* An entry without the compounds, synonyms and antonyms the lexicon has never heard of ("blyneddol" for Welsh
@@ -397,7 +513,8 @@ async function realWords(env, target, e) {
 }
 
 const inTime = (p) => Promise.race([p, new Promise((res) => setTimeout(() => res(null), 4000))]);
-async function groundFor(env, target, q) {
+const knownLine = (known) => (known?.term ? `A card already stored for this word — keep its translation and forms unless the dictionary data contradicts them: ${JSON.stringify({ term: known.term, tr: known.tr, pos: known.pos, forms: known.forms, pron: known.pron })}` : '');
+async function groundFor(env, target, q, known) {
   if (W.hasEntries(target)) {
     const cache = cacheOf(env), signal = AbortSignal.timeout(8000);
     const [r, more] = await Promise.all([
@@ -405,9 +522,9 @@ async function groundFor(env, target, q) {
       inTime(D.lookup(cache, target, q, { budget: { left: 4 }, signal })).catch(() => null),
     ]);
     const lex = await L.facts(env, target, [q]).catch(() => []);
-    return { ground: [W.summary(r), D.summary(more || []), lex.length ? `Lexicon (Wiktionary data):\n${lex.join('\n')}` : ''].filter(Boolean).join('\n'), source: 'wiktionary' };
+    return { ground: [knownLine(known), W.summary(r), D.summary(more || []), lex.length ? `Lexicon (Wiktionary data):\n${lex.join('\n')}` : ''].filter(Boolean).join('\n'), source: 'wiktionary' };
   }
-  return { ground: await officialSummary(env, target, q), source: 'official' };
+  return { ground: [knownLine(known), await officialSummary(env, target, q)].filter(Boolean).join('\n'), source: 'official' };
 }
 async function officialSummary(env, target, q) {
   if (!App.ordbok.supports(target)) return '';

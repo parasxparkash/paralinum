@@ -429,29 +429,39 @@ test('an account stores its data in the cloud and a second sign-in reads it', as
   assert.equal(r.status, 401);
 });
 
-test('a public stats address returns JSON a portfolio can draw itself', async () => {
-  let r = await call('stats', { method: 'POST', body: { languages: [] } });
-  assert.equal(r.status, 400);
-  r = await call('stats', { method: 'POST', body: { languages: [{ code: 'de', name: 'German', n: 12 }, { code: 'en', name: 'English', n: 3 }] } });
-  assert.equal(r.status, 200);
-  const made = await r.json();
-  assert.match(made.id, /^[0-9A-HJKMNP-TV-Z]{8}$/);
-  assert.match(made.token, /^[a-f0-9]{32}$/);
+test('a public stats address reads the account when asked, once a day', async () => {
+  const email = `stats-${Date.now()}@example.com`;
+  const password = 'long-enough-password';
+  let r = await call('auth/register', { method: 'POST', body: { email, password } });
+  const created = await r.json();
+  const auth = { Authorization: 'Bearer ' + created.token };
+  assert.match(created.id, /^[0-9A-HJKMNP-TV-Z]{10}$/);
+  r = await call('stats/NOT-A-USER');
+  assert.equal(r.status, 404);
 
-  r = await call('stats/' + made.id);
+  const snap = {
+    v: 1, settings: { target: 'de' }, pairs: {
+      'de:en': { decks: {}, cards: { a: { term: 'Haus', box: 4 }, b: { term: 'Haus', box: 5 }, c: { term: 'neu', box: 1 } } },
+    },
+    days: {}, recent: [], gone: {}, words: { known: ['en:aloof'], learned: ['en:aloof', 'de:buch'] },
+  };
+  r = await call('account', { method: 'PUT', body: { v: 0, d: snap }, headers: auth });
+  assert.equal(r.status, 200);
+
+  r = await call('stats/' + created.id);
   assert.equal(r.headers.get('access-control-allow-origin'), '*');
   assert.match(r.headers.get('content-type'), /application\/json/);
-  assert.deepEqual(await r.json(), {
-    id: made.id,
-    languages: [{ code: 'de', name: 'German', n: 12 }, { code: 'en', name: 'English', n: 3 }],
-  });
+  const first = await r.json();
+  assert.deepEqual(first.languages, [
+    { code: 'de', name: 'Deutsch', n: 2 },
+    { code: 'en', name: 'English', n: 1 },
+  ]);
 
-  r = await call('stats/' + made.id, { method: 'PUT', body: { languages: [{ code: 'de', name: 'German', n: 20 }] }, headers: { Authorization: 'Bearer ' + 'ab'.repeat(16) } });
-  assert.equal(r.status, 401);
-  r = await call('stats/' + made.id, { method: 'PUT', body: { languages: [{ code: 'de', name: 'German', n: 20 }] }, headers: { Authorization: 'Bearer ' + made.token } });
+  snap.words.learned.push('en:book');
+  r = await call('account', { method: 'PUT', body: { v: 1, d: snap }, headers: auth });
   assert.equal(r.status, 200);
-  r = await call('stats/' + made.id);
-  assert.equal((await r.json()).languages[0].n, 20);
+  r = await call('stats/' + created.id);
+  assert.deepEqual(await r.json(), first);
 });
 
 // Keep this test last: in Wrangler's local runtime, a request whose body the Worker leaves unread (as it must

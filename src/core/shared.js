@@ -3,6 +3,7 @@
 import { HttpError } from './util.js';
 import '../../public/js/langs.js';
 import '../../public/js/topics.js';
+import '../../public/js/primers.js';
 import '../../public/js/i18n/en.js';
 import '../../public/js/ordbok.js';
 

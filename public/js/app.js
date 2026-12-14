@@ -196,7 +196,7 @@
   function generate(deckId, n) {
     if (jobs.has(deckId)) return;
     jobs.set(deckId, { label: t('gen.queued') });
-    queue.push({ deckId, n: n || A.store.settings.batch, tries: 0 });
+    queue.push({ deckId, n: A.ai.batchOf(n || A.store.settings.batch), tries: 0 });
     refresh();
     pump();
   }

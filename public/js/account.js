@@ -19,6 +19,7 @@
     } catch { /* storage blocked */ }
   }
   const signedIn = () => !!session?.token;
+  const id = () => session?.id || '';
 
   async function call(path, opts = {}) {
     const headers = { ...(opts.headers || {}) };
@@ -250,5 +251,5 @@
     return slot;
   }
 
-  A.account = { load, signedIn, adopt, watch, clear, logout, screen, card, menuButton, pause: (v) => { quiet = v; } };
+  A.account = { load, signedIn, id, adopt, watch, clear, logout, screen, card, menuButton, pause: (v) => { quiet = v; } };
 })();

@@ -157,7 +157,7 @@
           h('label', { class: 'ctl' }, h('span', null, t('cat.level')),
             A.segmented(['A1', 'A2', 'B1', 'B2', 'C1'], s.level, (v) => { A.store.set({ level: v }); A.refresh(); })),
           h('label', { class: 'ctl' }, h('span', null, t('cat.count')),
-            A.segmented([10, 20, 30], s.batch, (v) => A.store.set({ batch: v }))))),
+            A.segmented([30, 60, 90], A.ai.batchOf(s.batch), (v) => A.store.set({ batch: v }))))),
       h('div', { class: 'row gap wrap custom-kind' }, kindSel),
       customForm,
       h('div', { class: 'cat-group', style: '--tab: var(--t-custom)' },

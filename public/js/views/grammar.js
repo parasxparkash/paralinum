@@ -45,18 +45,55 @@
       if (active === 'ask') {
         if (!askState?.q) { location.replace('#/grammar'); return; }
         load(article, { ask: askState.q });
+      } else if (active === 'sounds' && A.topics.primer?.(T)) {
+        const p = A.topics.primer(T);
+        const slot = h('div');
+        article.append(
+          h('a', { class: 'back only-mobile', href: '#/grammar' }, icon('back', 18), t('gram.all')),
+          h('div', { class: 'gram-ref' }, charts(p, T), brief(p)),
+          slot);
+        load(slot, { id: active });
       } else if (active) load(article, { id: active });
       else article.append(welcome(T));
     },
     leave() { ctrl?.abort(); },
   };
 
+  function grid(tbl, letterLang) {
+    return h('div', { class: 'ptable-wrap' },
+      h('table', { class: 'ptable' },
+        h('thead', null, h('tr', null, tbl.headers.map((c) => h('th', null, String(c ?? ''))))),
+        h('tbody', null, tbl.rows.map((r) => h('tr', null, r.map((c, i) =>
+          h(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, lang: i === 0 ? letterLang : 'en', dir: 'auto' }, String(c ?? ''))))))));
+  }
+
+  function charts(p, T) {
+    return h('article', { class: 'chapter primer' },
+      h('h2', { class: 'display sm' }, t('ch.sounds')),
+      p.intro ? h('p', { class: 'lede' }, p.intro) : null,
+      (p.groups || []).map((g) => h('section', { class: 'gsec' },
+        h('h3', null, g.heading),
+        g.table ? grid(g.table, T) : null)),
+      p.points?.length ? h('ul', { class: 'primer-points' }, p.points.map((n) => h('li', null, n))) : null);
+  }
+
+  function brief(p) {
+    const parts = A.topics.chapters.filter((c) => c.id !== 'sounds' && p.grammar?.[c.id]);
+    if (!parts.length) return null;
+    return h('article', { class: 'chapter primer' },
+      h('h2', { class: 'display sm' }, t('gram.brief')),
+      parts.map((c) => h('section', { class: 'gsec' },
+        h('h3', null, t('ch.' + c.id)),
+        A.rich(p.grammar[c.id], 'div'))));
+  }
+
   function welcome(T) {
     const ex = {
       nb: ['Når bruker man preteritum og når perfektum?', 'Hvorfor står «ikke» etter verbet?', 'en, ei eller et?'],
     }[T];
     const samples = ex || [t('gram.q1'), t('gram.q2'), t('gram.q3')];
-    return h('div', { class: 'gram-welcome' },
+    const p = A.topics.primer?.(T);
+    const pick = h('div', { class: 'gram-welcome' },
       h('div', { class: 'big-num serif' }, '§'),
       h('h2', { class: 'display sm' }, t('gram.pick')),
       h('p', { class: 'muted' }, t('gram.pick_hint')),
@@ -64,6 +101,8 @@
         class: 'chip', type: 'button',
         onclick: () => { askState = { q: s }; A.go('#/grammar/ask'); },
       }, s))));
+    if (!p) return pick;
+    return h('div', { class: 'gram-ref' }, charts(p, T), brief(p), pick);
   }
 
   async function load(article, { id, ask }, force = false) {
@@ -80,7 +119,7 @@
         : await A.ai.chapter(id, { force, onStatus: status, signal });
       if (signal.aborted) return;
       article.replaceChildren(chapter(data, { id, ask, reload: () => load(article, { id, ask }, true) }));
-      if (!ask) article.parentElement?.querySelector(`.toc-item[href="#/grammar/${id}"]`)?.classList.add('saved');
+      if (!ask) article.closest('.gram-layout')?.querySelector(`.toc-item[href="#/grammar/${id}"]`)?.classList.add('saved');
     } catch (e) {
       if (e.name === 'AbortError') return;
       article.replaceChildren(h('div', { class: 'error-box' }, h('p', null, A.ai.errorText(e)),

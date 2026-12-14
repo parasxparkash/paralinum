@@ -101,49 +101,16 @@
       h('p', { class: 'small muted safe-note' }, icon('info', 14), t('mcp.private')));
   }
 
-  /* Counts per language, and a public JSON address for a GitHub portfolio. The write token stays on this device. */
-  const STAT_KEY = 'ordkort.statcard';
-  function statSaved() {
-    try {
-      const v = JSON.parse(localStorage.getItem(STAT_KEY) || 'null');
-      return v?.id && v?.token ? v : null;
-    } catch { return null; }
-  }
+  /* Counts per language. The public address is the account id, so GitHub can fetch it with no extra step. */
   function learnedCard() {
     const rows = A.store.learnedByLang().map((r) => ({ ...r, name: A.langs.name(r.code) }));
     const max = Math.max(1, ...rows.map((r) => r.n));
     const total = rows.reduce((n, r) => n + r.n, 0);
-    const saved = statSaved();
-    const link = saved ? `${location.origin}/api/stats/${saved.id}` : '';
-    const field = link
-      ? h('input', { class: 'input stat-md', readonly: true, value: link, 'aria-label': t('set.stat_copy'), onfocus: (e) => e.target.select() })
-      : null;
-    const go = h('button', {
-      class: 'btn btn-primary btn-sm', type: 'button', disabled: !rows.length && !saved,
-    }, icon(saved ? 'refresh' : 'share', 16), t(saved ? 'set.stat_update' : 'set.stat_make'));
+    const link = A.account.id() ? `${location.origin}/api/stats/${A.account.id()}` : '';
     const copy = link
       ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, icon('copy', 16), t('set.stat_copy'))
       : null;
     copy?.addEventListener('click', () => navigator.clipboard?.writeText(link).then(() => A.toast(t('set.stat_copied'), 'ok')));
-    go.addEventListener('click', async () => {
-      const body = JSON.stringify({ languages: rows });
-      go.disabled = true;
-      try {
-        const have = statSaved();
-        let res = have
-          ? await A.ai.call('stats/' + have.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + have.token }, body })
-          : null;
-        if (!res || res.status === 401 || res.status === 404) {
-          res = await A.ai.call('stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.id || !data.token) throw new Error('stats');
-          localStorage.setItem(STAT_KEY, JSON.stringify({ id: data.id, token: data.token }));
-        } else if (!res.ok) throw new Error('stats');
-        A.toast(t('set.saved'), 'ok');
-        A.route();
-      } catch { A.toast(t('set.stat_fail'), 'error'); }
-      finally { go.disabled = false; }
-    });
     return h('section', { class: 'set-card', id: 'learned-card' },
       h('h2', null, t('set.learned')),
       h('p', { class: 'muted small' }, rows.length ? A.tn('set.learned_total', total) : t('set.learned_empty')),
@@ -153,8 +120,8 @@
         h('span', { class: 'lang-stat-bar' }, h('i', { style: `width:${Math.max(4, Math.round((r.n / max) * 100))}%` }))))) : null,
       h('p', { class: 'muted small' }, t('set.learned_hint')),
       link ? h('p', { class: 'muted small' }, t('set.stat_hint')) : null,
-      field,
-      h('div', { class: 'row gap wrap' }, go, copy));
+      link ? h('input', { class: 'input stat-md', readonly: true, value: link, 'aria-label': t('set.stat_copy'), onfocus: (e) => e.target.select() }) : null,
+      copy);
   }
 
   A.views.settings = {
@@ -345,7 +312,7 @@
             row(t('set.new_per_day'), t('set.new_per_day_hint'), numSel([5, 10, 15, 20, 30, 50], s.newPerDay, (v) => set({ newPerDay: v }))),
             row(t('set.session'), null, numSel([10, 15, 20, 30, 50, 100], s.sessionSize, (v) => set({ sessionSize: v }))),
             row(t('set.goal'), t('set.goal_hint'), numSel([10, 20, 30, 50, 100, 200], s.goal || 20, (v) => set({ goal: v }))),
-            row(t('set.batch'), t('set.batch_hint'), numSel([10, 20, 30], s.batch, (v) => set({ batch: v }))),
+            row(t('set.batch'), t('set.batch_hint'), numSel([30, 60, 90], A.ai.batchOf(s.batch), (v) => set({ batch: v }))),
             row(t('set.autospeak'), t('set.autospeak_hint'), toggle(s.autoSpeak, (v) => set({ autoSpeak: v }))),
             row(t('set.auto_cover'), t('set.auto_cover_hint'), toggle(s.autoCover !== false, (v) => set({ autoCover: v }))),
             remindRow())),

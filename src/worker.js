@@ -52,7 +52,7 @@ const POST = {
   images: images.search,
 };
 
-async function route(request, env, url) {
+async function route(request, env, url, ctx) {
   try {
     // our own site only (at any address of this Worker): other pages cannot spend limits on a visitor's behalf
     const origin = request.headers.get('Origin');
@@ -67,7 +67,7 @@ async function route(request, env, url) {
     const [name, id, sub] = url.pathname.slice(5).split('/');
     const m = request.method;
 
-    if (m === 'POST' && POST[name] && !id) return await POST[name](request, env, key);
+    if (m === 'POST' && POST[name] && !id) return await POST[name](request, env, key, ctx);
     if (m === 'GET' && name === 'limits') return await api.limits(request, env, key);
     if (m === 'GET' && name === 'img' && !id) return await images.proxy(request, env, key);
     if (m === 'GET' && name === 'tts' && !id) return await voice.tts(request, env, key);
@@ -86,8 +86,6 @@ async function route(request, env, url) {
       if (m === 'DELETE' && id) return await library.remove(request, env, id);
     }
     if (name === 'stats') {
-      if (m === 'POST' && !id) return await statcard.statsCreate(request, env, key);
-      if (m === 'PUT' && id && !sub) return await statcard.statsUpdate(request, env, id);
       if (m === 'GET' && id && !sub) return await statcard.statsGet(env, id);
     }
     if (name === 'auth') {
@@ -122,7 +120,7 @@ async function route(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // the MCP server for people's own AI (src/mcp.js): called by their AI's servers, so no Origin check
     if (url.pathname === '/mcp') {
@@ -166,7 +164,7 @@ export default {
     // the site's page at another address of this Worker: answered with CORS, the browser asks first for anything but GET
     const fromSite = request.headers.get('Origin') === SITE && url.origin !== SITE;
     if (request.method === 'OPTIONS') return fromSite ? new Response(null, { status: 204, headers: PREFLIGHT }) : errorResponse(new HttpError(403, 'origin'));
-    const res = await route(request, env, url);
+    const res = await route(request, env, url, ctx);
     return fromSite ? forSite(res) : res;
   },
 

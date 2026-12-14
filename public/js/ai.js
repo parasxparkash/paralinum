@@ -103,9 +103,20 @@
 
   async function words({ topic, custom, phrases, level, n, signal }) {
     const have = A.store.cards().map((c) => c.term);
-    const { data } = await api('words', { ...pair(), topic, custom, phrases, level, n, have }, { signal });
+    // one tap asks for a full set, and the server runs several AI calls to fill it
+    const ask = batchOf(n);
+    const { data } = await api('words', { ...pair(), topic, custom, phrases, level, n: ask, wide: true, have }, { signal });
     const target = S().target;
     return (Array.isArray(data?.words) ? data.words : []).filter((w) => w?.term && A.langs.fits(w.term, target));
+  }
+
+  /* 10 and 20 are the old sizes. A tap now asks for 30, 60 or 90; an old 10 or 20 becomes 60. */
+  function batchOf(n) {
+    const v = Number(n) || 60;
+    if (v >= 90) return 90;
+    if (v >= 45) return 60;
+    if (v >= 30) return 30;
+    return 60;
   }
 
   /* the hand-made Norwegian words of a topic (scripts/anki-decks.mjs), for when the AI is down or busy:
@@ -207,5 +218,5 @@
     return A.t('err.' + (e?.kind || 'server'));
   };
 
-  A.ai = { api, words, ready, fill, fillMany, deckTopic, lookup, wikt, chapter, ask, limits, report, equivalents, check, shareDeck, sharedDeck, errorText, AIError, blocked, call, img, quota: null };
+  A.ai = { api, words, ready, fill, fillMany, deckTopic, lookup, wikt, chapter, ask, limits, report, equivalents, check, shareDeck, sharedDeck, errorText, AIError, blocked, call, img, batchOf, quota: null };
 })();

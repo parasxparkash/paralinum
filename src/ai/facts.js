@@ -1,7 +1,9 @@
-/* Verified facts of Bokmål grammar — ground truth for the AI, so that textbook chapters
-   and translation breakdowns contain no invented forms. For other languages the AI relies
-   on its own knowledge. */
-export const FACTS = {
+/* Verified facts for textbook chapters, so the model does not invent forms.
+   Bokmål is written here. The languages a learner can pick (App.langs.learn) take their
+   alphabet, pronunciation and grammar from public/js/primers.js. */
+import { App } from '../core/shared.js';
+
+const FACTS = {
   nb: {
     sounds: `Alphabet: 29 letters, a–z plus æ, ø, å. Long vowel before a single consonant (tak), short before a double consonant (takk). Retroflexes in most dialects: rs, rt, rd, rn, rl (norsk, kort). "kj" /ç/ (kjøre), "skj"/"sj"/"sk"+i,y,ei,øy /ʃ/ (skje, sjø, ski). "hv", "hj" — h is silent (hva, hjem). "g" before i/y/ei is /j/ (gi, gyse). Two tonal accents (tonem 1 and 2) distinguish e.g. bønder/bønner.`,
     nouns: `Three genders: masculine (en gutt), feminine (ei jente; in Bokmål feminines may also use masculine forms: en jente – jenten), neuter (et hus).
@@ -71,6 +73,25 @@ Suffixes: -het/-else (nouns: frihet, forståelse), -ing/-ning (handling: lesing)
 Prefixes: u- (not: ulykkelig, umulig), mis- (misforstå), for- (forklare), be- (betale).`,
   },
 };
+
+function soundsText(p) {
+  const lines = [p.intro || ''];
+  for (const g of p.groups || []) {
+    lines.push(g.heading);
+    if (g.table?.headers?.length) lines.push(g.table.headers.join(' | '));
+    for (const row of g.table?.rows || []) lines.push(row.join(' | '));
+  }
+  for (const n of p.points || []) lines.push(n);
+  return lines.filter(Boolean).join('\n');
+}
+
+for (const code of App.langs.learn) {
+  const p = App.topics.primer(code);
+  if (!p?.grammar) continue;
+  FACTS[code] = { sounds: soundsText(p), ...p.grammar };
+}
+
+export { FACTS };
 
 /* A short summary for free-form grammar questions */
 export function coreFacts(lang) {
