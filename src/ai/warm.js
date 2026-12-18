@@ -16,8 +16,9 @@ import { today } from '../core/util.js';
 
 const FIRST = ['greetings', 'core', 'numbers']; // what the setup picks for every newcomer
 const LEVELS = ['A1', 'A2', 'B1'];
-// the languages the setup offers, with English on the back (public/js/langs.js `learn`; the app stores no other base)
-export const CORE = App.langs.learn.map((code) => `${code}:en`);
+// the languages the setup offers, with English on the back (public/js/langs.js `learn`; the app stores no other base).
+// English itself is a vocabulary you study from the word list, not a deck the cron writes for an English speaker.
+export const CORE = App.langs.learn.filter((code) => code !== 'en').map((code) => `${code}:en`);
 export const PER_DAY = 24; // generations a day, unless WARM_PER_DAY says otherwise
 export const READY = 20; // words a group needs before the bank serves it (the app asks for 20 at a time)
 const N = 30; // words one generation asks for

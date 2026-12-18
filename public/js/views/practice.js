@@ -26,7 +26,7 @@
   let flashTimer = null;
 
   function loadList(lang) {
-    const file = lang === 'en' ? '/data/exam-words.json?v=2' : PACKS[lang];
+    const file = lang === 'en' ? '/data/en-words.json' : PACKS[lang];
     if (!file) return Promise.resolve([]);
     let p = cache.get(file);
     if (!p) {
@@ -101,7 +101,7 @@
             ? h('a', { class: 'back', href: '#/practice' }, icon('back', 18), t('prac.back'))
             : null,
           A.rich(t('prac.title'), 'h1'),
-          h('p', { class: 'lede' }, t('prac.lede', { lang: name }))),
+          h('p', { class: 'lede' }, t(lang === 'en' ? 'prac.lede_en' : 'prac.lede', { lang: name }))),
         h('p', { class: 'prac-status' },
           h('b', null, t('prac.status', { n: learnedHere(lang), lang: name })),
           h('a', { href: '#/settings' }, t('set.learned'))),

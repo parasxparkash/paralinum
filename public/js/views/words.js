@@ -3,6 +3,7 @@
   const A = window.App;
   const { h, icon, t } = A;
   const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  const EN_LEVELS = ['B1', 'B2', 'C1', 'C2'];
   const KNOWN = 'ordkort.words.known';
   const LEARNED = 'ordkort.words.learned';
   let seq = 0;
@@ -44,7 +45,7 @@
 
   function loadWords() {
     if (!dataP) {
-      dataP = fetch('/data/exam-words.json?v=2').then((r) => {
+      dataP = fetch('/data/en-words.json').then((r) => {
         if (!r.ok) throw new Error('words');
         return r.json();
       }).catch((e) => { dataP = null; throw e; });
@@ -113,7 +114,7 @@
     let d = A.store.decks().find((x) => x.kind === kind);
     if (!d) d = A.store.addDeck({
       kind,
-      title: lang === 'en' ? 'Exam words' : (lang === 'de' ? 'German words' : A.langs.name(lang) + ' words'),
+      title: lang === 'en' ? 'English words' : (lang === 'de' ? 'German words' : A.langs.name(lang) + ' words'),
       emoji: lang === 'en' ? '🎓' : (lang === 'de' ? '🇩🇪' : '📘'),
       group: 'custom',
     });
@@ -131,7 +132,7 @@
     return w.def || w.en || w.zh || '';
   }
   function credit(lang) {
-    return t(lang === 'en' ? 'words.credit' : (PACKS[lang]?.credit || 'words.credit'));
+    return t(lang === 'en' ? 'words.credit_en' : (PACKS[lang]?.credit || 'words.credit'));
   }
 
   A.views.words = {
@@ -142,7 +143,8 @@
       const target = A.store.settings?.target || 'en';
       const lang = target === 'en' || PACKS[target] ? target : '';
       const exam = 'all';
-      const lv = LEVELS.includes(query.get('lv')) ? query.get('lv') : 'all';
+      const levels = lang === 'en' ? EN_LEVELS : LEVELS;
+      const lv = levels.includes(query.get('lv')) ? query.get('lv') : 'all';
       if (params[0] === 'practice') { location.hash = '#/practice'; return; }
       const open = params[0] || '';
 
@@ -159,10 +161,10 @@
       root.append(
         h('section', { class: 'page-head' },
           A.rich(t('words.title'), 'h1'),
-          h('p', { class: 'lede' }, t('words.lede'))),
+          h('p', { class: 'lede' }, t(lang === 'en' ? 'words.lede_en' : 'words.lede'))),
         h('div', { class: 'xw-tools' },
           A.segmented(
-            [{ value: 'all', label: t('words.any') }, ...LEVELS.map((l) => ({ value: l, label: l }))],
+            [{ value: 'all', label: t('words.any') }, ...levels.map((l) => ({ value: l, label: l }))],
             lv,
             (v) => { limit = 60; A.go(hrefFor(lang, exam, v)); },
           ),

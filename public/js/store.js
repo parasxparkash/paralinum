@@ -223,7 +223,7 @@
   /* Languages offered for a word's meaning on the words page: the ones suggested for learning, plus any you already study. */
   function meanLangChoices() {
     if (!state.settings || !A.langs) return [];
-    const codes = [...A.langs.learn];
+    const codes = A.langs.learn.filter((c) => c !== 'en');
     for (const p of pairs()) {
       if (p.target && p.target !== 'en' && A.langs.has(p.target) && !codes.includes(p.target)) codes.push(p.target);
     }

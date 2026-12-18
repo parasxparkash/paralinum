@@ -9,7 +9,7 @@
     const [path, qs] = location.hash.replace(/^#\/?/, '').split('?');
     const q = new URLSearchParams(qs || '');
     const learn = q.get('learn');
-    const target = learn && learn !== 'en' && A.langs.has(learn) ? learn : null;
+    const target = learn && A.langs.has(learn) ? learn : null;
     const topic = A.topics.get(q.get('topic') || '') ? q.get('topic') : null;
     return { target, topic, after: /^dict\/[^/]+$/.test(path) ? '#/' + path : null };
   }
@@ -17,7 +17,7 @@
   A.views.onboarding = {
     render(root) {
       const inv = invited();
-      const st = { step: 0, target: inv.target, level: 'A1', topics: new Set(['greetings', 'core', 'numbers']) };
+      const st = { step: 0, target: inv.target, level: inv.target === 'en' ? 'B2' : 'A1', topics: new Set(['greetings', 'core', 'numbers']) };
       if (inv.topic) st.topics = new Set([inv.topic, 'greetings', 'core']);
       A.applyLang();
 
@@ -104,12 +104,12 @@
         () => h('section', { class: 'onb-step' },
           h('h2', { class: 'display sm' }, t('onb.target')),
           h('p', { class: 'muted' }, t('onb.target_hint')),
-          learnGrid((c) => { st.target = c; st.step = 2; draw(); }, st.target),
+          learnGrid((c) => { st.target = c; if (c === 'en' && !['B1', 'B2', 'C1', 'C2'].includes(st.level)) st.level = 'B2'; st.step = 2; draw(); }, st.target),
           back()),
 
         () => h('section', { class: 'onb-step' },
           h('h2', { class: 'display sm' }, t('onb.level', { lang: A.langs.name(st.target) })),
-          h('div', { class: 'level-list' }, ['A1', 'A2', 'B1', 'B2', 'C1'].map((lv) =>
+          h('div', { class: 'level-list' }, (st.target === 'en' ? ['B1', 'B2', 'C1', 'C2'] : ['A1', 'A2', 'B1', 'B2', 'C1']).map((lv) =>
             h('button', { class: 'level' + (st.level === lv ? ' on' : ''), type: 'button', onclick: () => { st.level = lv; st.step = 3; draw(); } },
               h('span', { class: 'level-code' }, lv),
               h('span', null, h('b', null, t('level.' + lv)), h('small', null, t('level.' + lv + '_d')))))),

@@ -81,7 +81,7 @@
 
     const tile = (l) => h('button', { class: 'lang-tile', type: 'button', onclick: () => { m.close(); switchTarget(l.code); } },
       h('b', { lang: l.code }, l.name), h('small', null, l.en));
-    const taken = (l) => l.code === 'en' || l.code === s.native || pairs.some((p) => p.target === l.code);
+    const taken = (l) => pairs.some((p) => p.target === l.code);
     const offered = new Set(A.langs.learn);
     const more = h('div', { class: 'lang-grid compact', hidden: true },
       ...A.langs.list.filter((l) => !taken(l) && !offered.has(l.code)).map(tile));

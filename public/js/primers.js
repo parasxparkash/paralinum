@@ -6,6 +6,53 @@
   const S = (rows) => ({ headers: ['Spelling', 'Sound', 'Example'], rows });
 
   const primers = {
+    en: {
+      intro: 'English is written in the Latin alphabet. Spelling is historical, so the same letter can sound different, and stress changes both the vowel and, often, the meaning.',
+      groups: [
+        { heading: 'Vowels', table: S([
+          ['a', '/æ/, /eɪ/, /ɑː/', 'cat, make, father'],
+          ['e', '/e/, /iː/', 'bed, he'],
+          ['i', '/ɪ/, /aɪ/', 'sit, time'],
+          ['o', '/ɒ/ or /ɑː/, /əʊ/', 'hot, go'],
+          ['u', '/ʌ/, /uː/, /juː/', 'cup, food, use'],
+          ['ee, ea', '/iː/', 'see, sea'],
+          ['oo', '/uː/ or /ʊ/', 'food, book'],
+          ['ou, ow', '/aʊ/', 'out, now'],
+          ['oi, oy', '/ɔɪ/', 'oil, boy'],
+          ['ar, or, er', '/ɑː/, /ɔː/, /ɜː/', 'car, for, her'],
+        ]) },
+        { heading: 'Consonants that change', table: S([
+          ['th', '/θ/ or /ð/', 'think, this'],
+          ['sh', '/ʃ/', 'she'],
+          ['ch', '/tʃ/', 'chair'],
+          ['ng', '/ŋ/', 'sing'],
+          ['c before e, i, y', '/s/; otherwise /k/', 'city, cat'],
+          ['g before e, i, y', '/dʒ/ or /g/', 'gentle, get'],
+          ['kn, wr, mb', 'the k, w, or b is silent', 'know, write, climb'],
+        ]) },
+      ],
+      points: [
+        'An unstressed vowel is often /ə/: about, problem, support. Stress can distinguish a noun from a verb: ˈrecord, reˈcord.',
+        'A final silent e often makes the preceding vowel long: hop /hɒp/, hope /həʊp/.',
+      ],
+      grammar: {
+        nouns: `Most nouns have no gender. The plural adds -s or -es: book, books; box, boxes. A final y after a consonant becomes -ies: city, cities.\nA few plurals change the vowel: man, men; woman, women; foot, feet; tooth, teeth; mouse, mice. Some do not change: sheep, fish, series.\nThe genitive is 's, or ' after a plural -s: the student's book, the students' books. Of is the usual choice for things: the end of the road.\nUncountable nouns (water, advice, information, furniture) have no plural and take no a/an.`,
+        articles: `a/an is indefinite and singular: a book, an hour (an before a vowel sound). the is definite, for something already known or unique: the book, the sun.\nNo article with a plural or uncountable noun used in general: Books are expensive. Water is cold. A language, a meal, and most countries take no article: English, breakfast, France. Exceptions include the United States and the Netherlands.\nthis/these and that/those point. some and any mark an unspecified amount; some is usual in positive sentences, any in questions and negatives.`,
+        pronouns: `Subject, object.\nI, me. you, you. he, him. she, her. it, it.\nwe, us. they, them.\nPossessives: my, your, his, her, its, our, their, then mine, yours, his, hers, ours, theirs. its has no apostrophe.\nReflexive: myself, yourself, himself, herself, itself, ourselves, yourselves, themselves. Use it when the subject and the object are the same person: She taught herself.\nRelative: who for people (whom is formal as an object), which for things, that for either in a defining clause. whose is the possessive for both.`,
+        adjectives: `Adjectives do not agree with the noun. They come before the noun, or after be, seem, become: a long book. The book is long.\nOrder when several stack up: opinion, size, age, shape, colour, origin, material. a nice small old round red French wooden table.\nComparison of short adjectives: -er, -est (small, smaller, smallest). Longer adjectives use more and most: more useful, the most useful. Irregular: good, better, best; bad, worse, worst; far, further, furthest; little, less, least; many/much, more, most.\nA few adjectives are only predicative: afraid, asleep, alive, alone. The afraid child is not used; the child is afraid.`,
+        'verbs-present': `The infinitive is to + verb, or the bare form after a modal: to read, can read.\nPresent simple: I/you/we/they read, he/she/it reads. Add -es after s, sh, ch, x, o: goes, watches. A consonant + y becomes -ies: studies.\nbe: am, is, are. have: have, has. do: do, does.\nPresent continuous is am/is/are + -ing, for an action in progress now or a temporary plan: She is reading. I am leaving tomorrow.\nState verbs (know, like, want, believe, own) usually stay in the simple form: I know, not I am knowing.`,
+        'verbs-past': `Past simple is one form for every person. Regular: -ed (work, worked). A final e takes -d (live, lived); a short vowel plus one consonant doubles (stop, stopped); consonant + y becomes -ied (study, studied).\nIrregular: go, went; see, saw; come, came; take, took; get, got; make, made; have, had; do, did; be, was/were.\nPresent perfect is have/has + past participle, for a result or experience connected to now: I have lost my keys. She has lived here for ten years. Past simple is for a finished time: I lost them yesterday.\nPast perfect is had + participle, the earlier of two past times: When I arrived, they had left.\nFuture: will + verb for a decision or a prediction; be going to for a plan or an evident future. Present continuous also marks a fixed arrangement.`,
+        'verbs-more': `Modals take a bare infinitive: can, could, may, might, must, shall, should, will, would. must not is prohibition; do not have to is absence of obligation.\nImperative is the bare verb: Read this. Negative: Don't read this. Let's go is a suggestion that includes the speaker.\nPassive: be + past participle. The report was written yesterday. The agent, if needed, follows with by. A modal passive: It can be finished today.\nPhrasal verbs put a particle after the verb, and the particle can change the meaning: look up a word, look after a child. A pronoun object stands between them: look it up.\nCondition: If it rains, we will stay in. If it rained, we would stay in. If it had rained, we would have stayed in.`,
+        adverbs: `Many adverbs of manner add -ly to the adjective: slow, slowly. Exceptions: good → well; fast, hard, late stay the same as adverbs. hardly means "almost not".\nFrequency adverbs (always, usually, often, sometimes, never) stand before the main verb and after be: She often reads. She is often late.\nPlace and time usually go at the end, time last: She worked quietly at home yesterday.\nnot follows the first auxiliary: She has not finished. Without an auxiliary, do carries it: She does not know.`,
+        prepositions: `in for enclosed space and months (in a room, in June); on for surfaces and days (on the table, on Monday); at for a point (at the door, at noon, at home).\nin is also "after a period" (in three days). for measures a duration (for three days); since marks the start (since Monday).\nto is direction or a recipient; from is origin. with means "together" or "using"; by is the agent or a means of travel (by train).\nA verb, a noun, and an adjective each choose their own preposition: depend on, interested in, a reason for. The choice is part of the word.`,
+        numerals: `zero, one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, thirteen … twenty, thirty, forty, fifty, sixty, seventy, eighty, ninety, a hundred, a thousand.\n21 is twenty-one. Hundreds: two hundred and forty (the and is usual in British English).\nOrdinals: first, second, third, then -th: fourth, fifth, twelfth, twentieth. Dates: the 3rd of May, or May 3.\nTime: three o'clock, half past three, a quarter to four, ten past three. Years: nineteen ninety, or two thousand and twenty-six.`,
+        conjunctions: `and, but, or, so, for, yet join clauses of the same rank and do not move the verb.\nbecause, although, if, when, while, before, after, until, since, that, whether send no special word order: the subject still comes before the verb. Because it was late, we left.\nwho, which, and that open relative clauses. A defining clause has no comma and can use that: the book that I bought. A non-defining clause has commas and cannot use that: the book, which I bought yesterday, is heavy.`,
+        'word-order': `A neutral statement is subject, verb, object. Adjectives precede the noun. The main verb stays after the subject; English does not move it to second place the way German does.\nAn auxiliary or modal comes before not and before the subject in a question: She has not left. Has she left?\nAdverbs of frequency sit before the main verb. Longer adverbials of place and time usually follow the object.\nIn a clause after a conjunction the order stays subject–verb: I know that she has left. Only a few negative openings cause inversion: Never have I seen it. Rarely does he complain.`,
+        questions: `Yes/no questions put the auxiliary first: Do you read? Is she here? Have they left? The main verb does not move.\nQuestion words: who, whom, whose, what, which, where, when, why, how, how much, how many. The question word comes first, then the auxiliary, then the subject: Where do you live?\nWhen who or what is the subject, there is no do: Who called? What happened?\nShort answers repeat the auxiliary: Yes, I do. No, she hasn't. Negation is not, or n't, on the auxiliary; do not uses do.`,
+        'word-formation': `Compounds are often two words, a hyphen, or one word, with the same stress pattern: bus stop, well-known, notebook. The last word is usually the head: a bus stop is a kind of stop.\nNoun suffixes: -tion/-sion (information), -ness (kindness), -ment (movement), -er/-or (teacher), -ity (ability). Adjective suffixes: -ful, -less, -ous, -ive, -able. -ly makes adverbs.\nPrefixes: un-, in-/im-/ir- (not), re- (again), mis- (wrongly), over-, under-. A prefix rarely changes the class of the word; a suffix often does.`,
+      },
+    },
+
     de: {
       intro: 'German uses the Latin alphabet, plus ä, ö, ü and ß. A vowel is long before one consonant (Staat) and short before a doubled consonant (Stadt). Nouns are written with a capital letter.',
       groups: [

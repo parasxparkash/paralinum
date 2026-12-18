@@ -27,7 +27,7 @@ const ALL = App.topics.list.map((t) => t.id);
 const FIRST = ['greetings', 'core', 'numbers']; // what the setup picks for a newcomer
 
 // the languages the setup offers, English on the back — the same list the cron fills (src/ai/warm.js)
-const PAIRS = App.langs.learn.map((code) => `${code}:en`);
+const PAIRS = App.langs.learn.filter((code) => code !== 'en').map((code) => `${code}:en`);
 
 let plan = [];
 if (process.argv.includes('--pairs') || process.argv.includes('--topics')) {

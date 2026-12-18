@@ -182,8 +182,9 @@
   const list = rows.map(([code, name, en, tts, hello, rtl]) => ({ code, name, en, tts, hello, rtl: !!rtl }));
   const map = Object.fromEntries(list.map((l) => [l.code, l]));
   const get = (c) => map[c] || { code: c, name: c, en: c, tts: c, hello: '', rtl: false };
-  // languages offered on the "language to learn" step; English is the only base language
-  const learn = ['de', 'sa', 'te', 'ta', 'ko', 'ja', 'ru', 'zh'];
+  // languages offered on the "language to learn" step. English is the base language for
+  // translations, and also a vocabulary you can study (intermediate and advanced words).
+  const learn = ['en', 'de', 'sa', 'te', 'ta', 'ko', 'ja', 'ru', 'zh'];
 
   /* The gender an article shows (c = common gender). A noun's gender is its article's: "en tallerken" is
      masculine whatever the AI wrote — used in the prompts, to check AI cards and for the label on a card. */
